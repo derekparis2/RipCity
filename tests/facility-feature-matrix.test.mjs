@@ -46,9 +46,10 @@ async function checkRoute(page, role, facilityEnabled, programEnabled, disabledP
   const programKey = role === 'athlete' ? 'athlete' : 'h2k';
   const stored = {id:'facility',name:'Test Facility',slug:'test',status:'active',modules:keys.map(module_key=>({module_key,enabled:facilityEnabled})),programs:[{program_key:programKey,enabled:!disabledProgram,module_overrides:Object.fromEntries(keys.map(key=>[key,programEnabled]))}]};
   const ctx = vm.createContext({
+    URL, URLSearchParams,
     CustomEvent: class {},
     document:{title:'Facility QA',documentElement:{dataset:{},style:{setProperty(){}}},querySelectorAll:()=>[]},
-    window:{location:{pathname:'/'+page,replace:url=>redirects.push(url)},sessionStorage:{getItem:()=>null,removeItem(){}},setTimeout,clearTimeout,dispatchEvent(){}},
+    window:{location:{pathname:'/'+page,replace:url=>redirects.push(url)},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},setTimeout,clearTimeout,dispatchEvent(){}},
     db:{auth:{getSession:async()=>({data:{session:{user:{id:'user'}}},error:null})},
       rpc:async name=>({data:name==='get_current_legal_acceptance'?[{accepted:true}]:name==='get_facility_configuration'?stored:false,error:null}),
       from:()=>({select(){return this;},eq(){return this;},limit:async()=>({data:[{id:'user',facility_members:[{id:'membership',facility_id:'facility',role,status:'approved'}]}],error:null})})}

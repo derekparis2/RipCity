@@ -385,3 +385,34 @@ parent-workout assignment cascades. The cascade fixture uses a minimal-return
 insert followed by a separate read, matching the earlier assignment fixtures.
 Live program/copy, exercise-cleanup, and revoked-staff checks above, plus a fresh
 Copilot review, remain pending before merging.
+
+
+## Facility access and support expiry hardening
+
+Apply `20261128120000_harden_facility_access_and_support_expiry.sql` after
+`20261121190000_add_facility_style_customization.sql` in staging. Existing
+support grants expire immediately; exit and re-enter Admin Mode to renew.
+New support sessions last one hour. Expiry/revocation denies private access
+without relying on a browser timer or scheduled cleanup. Exit restores the
+prior membership; re-entry explicitly starts a fresh audited session.
+
+Then run `supabase/tests/sql/staging_facility_access_hardening_checks.sql` in
+staging's SQL Editor. Exit the fake rcplatform account's Admin Mode first.
+The script requires the fake rcathlete/rccoach/rcplatform fixtures, checks
+pending/rejected/inactive member access, archived member/staff access,
+leaderboard and Testing Day RPC denial, and support expiry/re-entry/owner
+revocation/restoration. It finishes with ROLLBACK so fixture records, status
+changes, and audit events do not persist. If any statement fails, run ROLLBACK
+before retrying; do not commit a failed test transaction.
+
+Also rerun the existing authenticated staging suites:
+
+```bash
+node supabase/tests/staging_account_lifecycle_checks.mjs
+node supabase/tests/staging_goals_rls_checks.mjs
+node supabase/tests/staging_platform_facility_provisioning_checks.mjs
+node supabase/tests/staging_testing_days_rls_checks.mjs
+```
+
+`node tests/facility-access-hardening.test.mjs` checks source contracts only.
+It does not execute PostgreSQL or establish that staging passes.

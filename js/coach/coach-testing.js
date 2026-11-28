@@ -61,6 +61,7 @@ function showTestingMessage(message, isError = false) {
 }
 
 function localDateKey(date = new Date()) {
+  if (window.RipCityAccess?.getFacilityDateKey) return window.RipCityAccess.getFacilityDateKey(date);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");

@@ -1356,13 +1356,13 @@ async function loadWorkoutHistory() {
       groupIds: currentMemberGroupIds
     });
 
-    const { data, error } = await db
+    const data = await window.RipCityWorkoutData.loadAllRows(() => db
       .from("workout_assignments")
-      .select(MEMBER_WORKOUT_ASSIGNMENT_SELECT)
+      .select(MEMBER_WORKOUT_ASSIGNMENT_SELECT.replace("workout:workouts (", "workout:workouts!inner ("))
+      .eq("workout.facility_id", facilityId)
       .or(targetFilters)
-      .order("assigned_date", { ascending: false });
-
-    if (error) throw error;
+      .order("assigned_date", { ascending: false })
+      .order("id", { ascending: false }));
 
     const visibleAssignments = (data || []).filter(assignment => {
       return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
@@ -1530,7 +1530,7 @@ function renderWorkoutCalendarRow(assignment) {
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = summary.isComplete ? "Review Workout" : summary.completedSets > 0 ? "Continue Workout" : "Open Workout";
+  const actionLabel = summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Continue Workout" : "Open Workout";
 
   return `
     <article class="workout-history-card compact-workout-row">
@@ -1552,7 +1552,7 @@ function renderWorkoutCalendarRow(assignment) {
 
 function getWorkoutCalendarStatus(summary, isFuture, isToday) {
   if (summary.isComplete) return "Complete";
-  if (summary.completedSets > 0) return "In Progress";
+  if (summary.completedSets > 0 || summary.hasActivity) return "In Progress";
   if (isFuture) return "Scheduled";
   if (isToday) return "Ready";
   return "Not Started";

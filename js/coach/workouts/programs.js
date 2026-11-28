@@ -26,8 +26,8 @@ function isMissingProgramsMigration(error) {
 }
 
 function getProgramDefaultStartDate() {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
+  const today = window.RipCityWorkoutData.getTodayString();
+  const date = new Date(`${today}T12:00:00`);
   const day = date.getDay();
   date.setDate(date.getDate() + (day === 1 ? 0 : day === 0 ? 1 : 8 - day));
   return formatProgrammingIsoDate(date);

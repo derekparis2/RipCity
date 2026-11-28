@@ -14,7 +14,7 @@ assert.match(migration, /facility\.created/, "creation records a platform audit 
 assert.match(migration, /enter_platform_facility_admin/, "admin mode is an explicit operation");
 assert.match(accessControl, /ripcity:selected-facility-id/, "access control remembers the selected admin facility");
 assert.match(accessControl, /getCurrentUserIsPlatformOwner/, "pages resolve platform authorization from the database");
-assert.match(coachNav, /href: "platform\.html"/, "navigation exposes platform tools to owners");
+assert.match(coachNav, /exit\.href = "platform\.html"/, "navigation exposes platform tools to owners");
 assert.match(platformPage, /id="platform-create-form"/, "platform page includes facility creation");
 assert.match(platformController, /"create_platform_facility"/, "UI uses trusted facility creation");
 assert.match(platformController, /"enter_platform_facility_admin"/, "UI uses audited admin mode");

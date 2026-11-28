@@ -717,17 +717,14 @@ async function loadCoachReviewGroups(facilityId) {
 }
 
 async function loadRecentWorkoutAssignmentsForCoach(facilityId) {
-  const { data, error } = await db
+  return window.RipCityWorkoutData.loadAllRows(() => db
     .from("workout_assignments")
-    .select(COACH_WORKOUT_ASSIGNMENT_SELECT)
+    .select(COACH_WORKOUT_ASSIGNMENT_SELECT.replace("workout:workouts (", "workout:workouts!inner ("))
+    .eq("workout.facility_id", facilityId)
     .gte("assigned_date", getWorkoutReviewHistoryStartString())
     .lte("assigned_date", getEndOfWeekString())
     .order("assigned_date", { ascending: false })
-    .limit(300);
-
-  if (error) throw error;
-
-  return (data || []).filter(assignment => assignment.workout?.facility_id === facilityId);
+    .order("id", { ascending: false }));
 }
 
 function formatMemberTypeLabel(memberType) {
@@ -736,7 +733,7 @@ function formatMemberTypeLabel(memberType) {
 
 function getMemberCompletionStatus(member) {
   if (member.summary.isComplete) return "complete";
-  if (member.summary.completedSets > 0) return "in_progress";
+  if (member.summary.completedSets > 0 || member.summary.hasActivity) return "in_progress";
   return "not_started";
 }
 
@@ -803,7 +800,7 @@ function buildCoachWorkoutReviewRows(assignments, members, groupMemberships, log
 
     const completedMembers = memberRows.filter(row => row.summary.isComplete).length;
     const activeMembers = memberRows.filter(row =>
-      row.summary.completedSets > 0 && !row.summary.isComplete
+      getMemberCompletionStatus(row) === "in_progress"
     ).length;
     const latestLog = memberRows
       .map(row => row.summary.lastLoggedAt)
@@ -909,7 +906,7 @@ function buildCoachWorkoutReviewRows(assignments, members, groupMemberships, log
       ...row,
       completedMembers: row.assignedMembers.filter(member => member.summary.isComplete).length,
       activeMembers: row.assignedMembers.filter(member =>
-        member.summary.completedSets > 0 && !member.summary.isComplete
+        getMemberCompletionStatus(member) === "in_progress"
       ).length,
       latestLog: row.assignedMembers
         .map(member => member.summary.lastLoggedAt)

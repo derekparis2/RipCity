@@ -44,13 +44,16 @@
     )];
     if (!assignmentIds.length) return assignments;
 
-    const { data, error } = await db.rpc("get_workout_attributions", {
-      check_assignment_ids: assignmentIds
-    });
-    if (error) throw error;
-
+    const attributions = [];
+    for (let offset = 0; offset < assignmentIds.length; offset += 100) {
+      const { data, error } = await db.rpc("get_workout_attributions", {
+        check_assignment_ids: assignmentIds.slice(offset, offset + 100)
+      });
+      if (error) throw error;
+      attributions.push(...(data || []));
+    }
     const byAssignmentId = new Map(
-      (data || []).map(row => [row.assignment_id, row])
+      attributions.map(row => [row.assignment_id, row])
     );
     return assignments.map(assignment => ({
       ...assignment,
@@ -123,6 +126,7 @@
 
     return {
       completedSets,
+      hasActivity: logs.length > 0,
       totalSets,
       completionPercent,
       lastLoggedAt,
@@ -186,23 +190,32 @@
     return (data || []).map(row => row.group_id);
   }
 
-  async function loadSetLogsForAssignments(assignmentIds, memberProfileId = null) {
-    if (!assignmentIds.length) return [];
-
-    let query = db
-      .from("exercise_set_logs")
-      .select("*")
-      .in("workout_assignment_id", assignmentIds);
-
-    if (memberProfileId) {
-      query = query.eq("member_profile_id", memberProfileId);
+  // A fresh query per page avoids reusing a mutable PostgREST builder.
+  async function loadAllRows(createQuery) {
+    const rows = [];
+    const pageSize = 200;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await createQuery().range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < pageSize) return rows;
     }
+  }
 
-    const { data, error } = await query;
-
-    if (error) throw error;
-
-    return data || [];
+  async function loadSetLogsForAssignments(assignmentIds, memberProfileId = null) {
+    const ids = [...new Set(assignmentIds)];
+    const logs = [];
+    // Bound URL size as well as response size for long histories.
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const batch = ids.slice(offset, offset + 100);
+      logs.push(...await loadAllRows(() => {
+        let query = db.from("exercise_set_logs").select("*")
+          .in("workout_assignment_id", batch).order("id", { ascending: true });
+        if (memberProfileId) query = query.eq("member_profile_id", memberProfileId);
+        return query;
+      }));
+    }
+    return logs;
   }
 
   function formatDateLabel(dateString) {
@@ -245,6 +258,7 @@
     getWorkoutExercises,
     getWorkoutTotalSets,
     isAssignmentVisibleToMember,
+    loadAllRows,
     loadAssignmentAttributions,
     loadMemberGroupIds,
     loadSetLogsForAssignments,
