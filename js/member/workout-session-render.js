@@ -143,7 +143,7 @@ function renderWorkoutSession() {
           <p class="eyebrow">BLOCK ${activeBlockIndex + 1} OF ${blocks.length}</p>
           <h3>${window.RipCityUI.text(activeBlock.name)}</h3>
         </div>
-        <span class="session-saved-count">${getCompletedSetCount()}/${getTotalSetCount()} saved</span>
+        <span class="session-saved-count">${getCompletedSetCount()}/${getTotalSetCount()} complete</span>
       </div>
 
       <nav class="session-block-navigation" aria-label="Workout blocks"${blocks.length === 1 ? " hidden" : ""}>
@@ -160,7 +160,7 @@ function renderWorkoutSession() {
           >
             <span>Block ${blockIndex + 1}</span>
             <strong>${window.RipCityUI.text(block.name)}</strong>
-            <small>${progress.complete}/${progress.total} saved</small>
+            <small>${progress.complete}/${progress.total} complete</small>
           </button>
         `;
         }).join("")}
@@ -195,7 +195,7 @@ function renderWorkoutSession() {
   document.querySelectorAll("[data-session-skip-index]").forEach(button => {
     button.addEventListener("click", () => {
       goToSessionStep(Number(button.dataset.sessionSkipIndex));
-      showWorkoutSessionToast("Skipped for now. This set is still unsaved.");
+      showWorkoutSessionToast("Skipped for now. This set is still incomplete.");
     });
   });
 
@@ -224,7 +224,8 @@ function getBlockStepProgress(block, steps) {
 
   return {
     total: blockSteps.length,
-    complete: blockSteps.filter(isStepComplete).length
+    complete: blockSteps.filter(isStepComplete).length,
+    hasActivity: blockSteps.some(step => existingSetLogs.some(log => log.exercise_id === step.exercise.id && Number(log.set_number) === step.setNumber))
   };
 }
 
@@ -243,7 +244,8 @@ function renderWorkoutOverview(workout, blocks, steps) {
   const complete = getCompletedSetCount();
   const total = getTotalSetCount();
   const percent = total ? Math.round((complete / total) * 100) : 0;
-  const hasProgress = complete > 0;
+  const hasProgress = existingSetLogs.length > 0;
+  const partialSets = existingSetLogs.filter(log => !log.completed).length;
 
   return `
     <section class="session-overview">
@@ -255,11 +257,12 @@ function renderWorkoutOverview(workout, blocks, steps) {
         </div>
         <div class="session-overview-progress">
           <strong>${percent}%</strong>
-          <span>${complete} of ${total} sets saved</span>
+          <span>${complete} of ${total} sets complete</span>
         </div>
       </div>
 
-      ${complete === total && !workoutSetDrafts.size ? `<div class="session-completion-summary" role="status"><h3>All ${total} sets saved</h3><p>Your results are saved. You can review or edit any set below.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a></div>` : ""}
+      ${complete === total && !workoutSetDrafts.size ? `<div class="session-completion-summary" role="status"><h3>All ${total} sets complete</h3><p>Your results are saved. You can review or edit any set below.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a></div>` : ""}
+      ${partialSets ? `<p class="session-draft-notice" role="status">${partialSets} set${partialSets === 1 ? " has" : "s have"} partial results saved.</p>` : ""}
       ${workoutSetDrafts.size ? `<p class="session-draft-notice" role="status">You have unsaved edits. Open the set to save them before leaving this page.</p>` : ""}
       <div class="session-overview-meta">
         <span><small>Focus</small><strong>${window.RipCityUI.text(workout.focus, "Workout")}</strong></span>
@@ -278,7 +281,7 @@ function renderWorkoutOverview(workout, blocks, steps) {
           const hasHiddenExercises = exercises.length > previewLimit;
           const blockAction = blockComplete
             ? "Review Block"
-            : progress.complete > 0
+            : progress.hasActivity
               ? "Continue Block"
               : "Start Block";
           const showLabel = blockComplete
@@ -292,7 +295,7 @@ function renderWorkoutOverview(workout, blocks, steps) {
                   <span>Block ${blockIndex + 1}</span>
                   <h3>${window.RipCityUI.text(block.name)}</h3>
                 </div>
-                <em>${progress.complete}/${progress.total} saved</em>
+                <em>${progress.complete}/${progress.total} complete</em>
               </div>
               <ol class="session-overview-exercise-list">
                 ${exercises.map((exercise, exerciseIndex) => `

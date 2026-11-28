@@ -1645,6 +1645,7 @@ function formatInputType(inputType) {
 // Shared startup for the member dashboard and its dedicated feature pages.
 async function initMemberPage() {
   const page = document.body.dataset.memberPage || "dashboard";
+  document.documentElement.dataset.memberState = "loading";
   showH2KMessage("Loading member page...");
 
   try {
@@ -1686,8 +1687,15 @@ async function initMemberPage() {
       await refreshH2KDashboard();
     }
 
+    document.documentElement.dataset.memberState = "ready";
     showH2KMessage("");
   } catch (error) {
+    document.documentElement.dataset.memberState = "error";
+    const loadingMessage = document.querySelector(".member-loading-message");
+    if (loadingMessage) {
+      loadingMessage.setAttribute("role", "alert");
+      loadingMessage.textContent = `${error.message || "Could not load this page."} Reload to try again.`;
+    }
     console.error(error);
     showH2KMessage(error.message || "Could not load this member page.", true);
   }
@@ -1700,6 +1708,7 @@ async function logoutH2K() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("h2k-logout-btn")?.addEventListener("click", logoutH2K);
   setupFeedbackLink();
   setupHabitDateControls();
   document.getElementById("member-goal-form")?.addEventListener("submit", saveMemberGoal);
@@ -1713,5 +1722,4 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("member-history-next-week")
     ?.addEventListener("click", () => changeMemberHistoryWeek("next"));
-  document.getElementById("h2k-logout-btn")?.addEventListener("click", logoutH2K);
 });

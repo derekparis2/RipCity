@@ -218,12 +218,7 @@ function updateProfileShellNav() {
   if (pageHeading) pageHeading.textContent = isCoach ? "Coach Profile" : "Member Profile";
   if (editorHeading) editorHeading.textContent = isCoach ? "Coach Info" : "Member Info";
   document.title = isCoach ? "Coach Profile" : "Member Profile";
-  const facilityName = profileAccess?.facilityConfig?.name || "your facility";
-  if (heroHeading) {
-    heroHeading.textContent = isCoach
-      ? `Build your ${facilityName} coach profile.`
-      : `Build your ${facilityName} profile.`;
-  }
+  if (heroHeading) heroHeading.textContent = "Profile";
   if (heroDescription) {
     heroDescription.textContent = isCoach
       ? "Keep your account and profile details current for your facility."
@@ -496,12 +491,12 @@ async function initProfilePage() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initProfilePage();
-
   document.getElementById("profile-form").addEventListener("submit", saveProfile);
   document.getElementById("profile-logout-btn").addEventListener("click", logoutProfile);
   document.getElementById("profile-picture-file")?.addEventListener("change", handleProfilePictureChange);
   document.getElementById("profile-picture-remove")?.addEventListener("click", removeProfilePicture);
+
+  initProfilePage();
 
   // Keep the right-side preview in sync with form edits.
   document.querySelectorAll("#profile-form input, #profile-form textarea, #profile-form select").forEach(input => {

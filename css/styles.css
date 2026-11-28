@@ -11503,3 +11503,11 @@ html:not([data-profile-state="loading"]) .profile-loading { display:none; }
 
 .auth-session-actions { display:grid; gap:12px; margin:20px 0; }
 .auth-session-actions p { margin:0 0 4px; overflow-wrap:anywhere; color:var(--text); }
+
+/* Keep unverified/default member content out of the first paint. Headers and
+   sign-out remain usable while configuration and page data are loading. */
+.member-loading-message { display:none; }
+html[data-member-state]:not([data-member-state="ready"]) .member-main-content > :not(header):not(.member-loading-message):not(.auth-message) { display:none !important; }
+html[data-member-state]:not([data-member-state="ready"]) .member-loading-message { display:block; padding:20px; color:var(--text); }
+body.profile-body:not(.coach-profile-body) .profile-page-intro { display:none; }
+html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mode-card,.user-card) { visibility:hidden; }
