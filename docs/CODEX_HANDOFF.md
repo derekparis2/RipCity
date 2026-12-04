@@ -403,3 +403,11 @@ Update (2026-11-17): Workout Planner and reusable programs are merged into
 application and live smoke tests. Sam continues strength-max work. The active
 facility-platform branch is now being integrated and reviewed for facility
 editing and new-facility onboarding, followed by staging verification.
+
+Update (2026-12-04): Derek approved AI-assisted workout drafts as the next
+feature track after the current facility-platform release, followed by program
+drafts once workout quality is validated with the strength coach. Reuse the
+existing builders, facility exercise library, permissions, and maxes system;
+require explicit coach review/save/assignment. See Packages 1C–1D in
+`V3_BACKLOG.md` and “AI-Assisted Workout And Program Drafting” in
+`VERSION_3_PLAN.md`. The current release is not blocked on AI implementation.

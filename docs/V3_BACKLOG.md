@@ -91,6 +91,42 @@ then test a launched program containing a percentage-based exercise.
 
 ---
 
+### 1C. AI-Assisted Workout Drafts
+
+- **Status:** Next feature track after the current facility-platform release;
+  coordinate shared prescription fields with Sam’s maxes integration.
+- **Suggested branch:** `<name>/ai-workout-drafts`
+- **Plan detail:** [AI-assisted drafting](VERSION_3_PLAN.md#ai-assisted-workout-and-program-drafting)
+
+Add coach/admin generation of editable workout drafts inside the existing
+builder using training goals, experience, equipment, duration, and constraints.
+Use the facility’s exercise library and enabled features, flag missing inputs,
+and route percentage prescriptions through the maxes system. Generation does
+not save or assign anything automatically.
+
+**Complete when:** Authorized staff can generate, review, edit, discard, and
+explicitly save a valid draft; assignment uses the existing workflow; server
+validation rejects invalid output; facility isolation and current permissions
+are enforced; credentials stay server-side; failures preserve existing edits;
+and the strength coach has reviewed representative drafts. Decide provider,
+usage limits, and cost controls before enabling generation for facilities.
+
+### 1D. AI-Assisted Program Drafts
+
+- **Status:** Depends on Package 1C quality review and stable reusable programs.
+- **Suggested branch:** `<name>/ai-program-drafts`
+- **Plan detail:** [AI-assisted drafting](VERSION_3_PLAN.md#ai-assisted-workout-and-program-drafting)
+
+Extend validated workout drafting to program length, training days, and
+progression goals. Draft into the existing program structure with a weekly
+preview and explicit coach review before saving or launching.
+
+**Complete when:** Staff can review and edit a full draft schedule, existing
+maxes and conflict checks still apply, no schedule is automatically launched,
+and existing assignments and logged results remain unchanged by generation.
+
+---
+
 ## 2. Daily Routines And Checklists
 
 - **Status:** Ready after Package 1 is live on `main`
