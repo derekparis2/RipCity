@@ -25,13 +25,17 @@ product's immediate value to facilities come before hitting-specific work.
 
 ### V3 Release Sequence
 
-The first V3 production release is intentionally focused on sellable workout
-programming: complete strength maxes and percentage-based prescriptions, add
-the group/member programming calendar and reusable multi-week programs, verify
-the package in staging, and merge it through `v3-development` into `main`. Do
-not hold that release for routines, multi-facility tooling, or baseball
-features. Continue the remaining V3 backlog after the workout package is live
-and smoke-tested in production.
+The next V3 production release is intentionally narrow: complete strength
+maxes and percentage-based workout programming, verify the full package in
+staging, and merge it through `v3-development` into `main`. Do not hold that
+release for routines, multi-facility tooling, or baseball features.
+
+Independent work may continue in parallel when branches do not overlap the
+max/programming schema or workout-builder implementation. Testing comparisons
+are already complete on `v3-development`. Platform-owner authorization,
+facility creation, and the fake second-facility rehearsal may be developed as
+the next sales-readiness track while the workout package is finished, but they
+must have their own staging verification and coordinated production release.
 
 ---
 
@@ -106,6 +110,47 @@ The program week begins on Monday. Programs may span 1–52 weeks. Archived
 program definitions disappear from the active library while existing calendar
 and historical workout records remain available.
 
+### AI-Assisted Workout And Program Drafting
+
+Approved direction (2026-12-04): after the current facility-platform release,
+make AI-assisted workout drafting the next feature track, followed by program
+generation. Coordinate with Sam’s maxes integration before changing shared
+prescription fields. This work must not delay the current merge/release.
+
+**Phase 1 — workout drafts in the existing builder**
+
+- Let an authorized coach/admin describe the training goal, experience level,
+  available equipment, session length, and relevant constraints.
+- Generate an editable draft of blocks, facility-library exercises, sets,
+  reps, rest, and coaching notes using the existing workout structure.
+- Use only exercises available to the current facility and respect enabled
+  features. Flag missing information or unavailable exercises instead of
+  silently inventing library records or prescriptions.
+- Require coach review and an explicit save. Assignment remains a separate,
+  explicit action through the existing assignment workflow; generation must
+  not automatically save, assign, or overwrite workouts or schedules.
+- Use Sam’s maxes system for percentage-based load calculations and missing-max
+  handling. AI must not invent maxes or independently calculate resolved loads.
+- Validate generated drafts on the server before importing them into the
+  builder. Enforce current staff permissions and facility isolation; keep
+  provider credentials server-side and send only necessary facility context.
+- Preserve the coach’s existing work if generation fails and allow editing or
+  discarding a draft without affecting saved workouts.
+
+**Phase 2 — program drafts after workout quality is proven**
+
+- Accept program length, training days, progression goals, and the workout
+  constraints above, then draft workouts and a reusable weekly schedule.
+- Reuse existing program items, starting-week rules, schedule previews, and
+  assignment/conflict checks. Require coach review before saving or launching.
+- Keep existing launched schedules and logged results unchanged unless the
+  coach explicitly uses the established edit workflows.
+
+Validate workout draft quality with the strength coach before expanding to
+program generation. Provider/model selection, usage limits, cost controls,
+and the exact prompt/review interface remain implementation decisions; no
+provider or pricing commitment is made by this plan.
+
 ### Daily Routines And Checklists
 
 Add morning, afternoon, and night routines as a focused extension of the habit
@@ -150,6 +195,21 @@ V3 extends that stable feature instead of rebuilding it.
 - Reuse the shared metric catalog so Testing Day and hitting data do not become
   unrelated reporting systems.
 
+Current completed V3 slice:
+
+- Members and coaches have separate Schedule and Performance views with
+  searchable, collapsed, paginated official-result history.
+- Numeric ranked tests show baseline, previous, latest, direction-aware change,
+  and personal record; invalid, absent, Not Tested, text, and unranked outcomes
+  are excluded from comparisons.
+- Completed Testing Day staff review shows each recorded result's change from
+  that athlete's immediately previous official result. First results show no
+  comparison, and result color is kept neutral so regression/progress color is
+  unambiguous.
+- A most-improved leaderboard is intentionally not part of the completed
+  package. Multiple-attempt rules and any Testing Day leaderboard expansion
+  require a later explicit decision.
+
 ---
 
 ## 2. Multi-Facility Platform Operations
@@ -169,6 +229,9 @@ V3 extends that stable feature instead of rebuilding it.
 
 ### Facility Creation And Isolation
 
+- Keep one shared application and schema. A new facility receives the same
+  reusable modules and chooses its configuration; it does not receive a custom
+  copy of the Rip City application.
 - Build a platform-owner workflow that creates a facility and its first admin.
 - Configure the facility name, slug, IANA time zone, branding, terminology,
   enabled modules, member programs, starter groups, and initial admin.
@@ -340,3 +403,9 @@ Testing Day improvement; Derek or Sam can create and launch a second real
 facility without custom rebuilding or cross-facility data leakage; and Rip City
 can use an approved hitting-development workflow with trustworthy
 HitTrax/TrackMan data while preserving privacy, source history, and corrections.
+
+Update (2026-11-17): Workout Planner and reusable programs are merged into
+`v3-development` and `main`; Derek reported successful production SQL
+application and live smoke tests. Sam continues strength-max work. The active
+facility-platform branch is now being integrated and reviewed for facility
+editing and new-facility onboarding, followed by staging verification.
