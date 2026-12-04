@@ -121,12 +121,15 @@ function applyRosterProgramConfiguration() {
   }
 }
 
-async function copyRosterText(text) {
+async function copyRosterSignupLink(type) {
+  const link = buildRosterSignupLink(type);
+
+  try {
     if (navigator.clipboard?.writeText && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(link);
     } else {
       const input = document.createElement("textarea");
-      input.value = text;
+      input.value = link;
       input.setAttribute("readonly", "");
       input.style.position = "fixed";
       input.style.left = "-9999px";
@@ -136,25 +139,6 @@ async function copyRosterText(text) {
       input.remove();
       if (!copied) throw new Error("Copy failed");
     }
-}
-
-async function copyRosterRegistrationCode() {
-  const code = rosterAccess?.facilityConfig?.registration_code;
-  if (!code) return showRosterSignupLinkMessage("No facility code is available. Reload the page and try again.", true);
-  try {
-    await copyRosterText(code);
-    showRosterSignupLinkMessage("Facility code copied.");
-  } catch (error) {
-    console.error(error);
-    showRosterSignupLinkMessage("Could not copy the code. Select the facility code above and copy it manually.", true);
-  }
-}
-
-async function copyRosterSignupLink(type) {
-  const link = buildRosterSignupLink(type);
-
-  try {
-    await copyRosterText(link);
 
     const program = rosterAccess?.facilityConfig?.programs?.[type];
     showRosterSignupLinkMessage(`${program?.display_name || (type === "h2k" ? "H2K" : "Athlete")} signup link copied.`);
@@ -974,7 +958,6 @@ async function initCoachRosterPage() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initCoachRosterPage();
-  document.getElementById("copy-roster-registration-code")?.addEventListener("click", copyRosterRegistrationCode);
 
   document.querySelectorAll("[data-copy-signup-link]").forEach(button => {
     button.addEventListener("click", () => copyRosterSignupLink(button.dataset.copySignupLink));
