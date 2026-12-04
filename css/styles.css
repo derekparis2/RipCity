@@ -3070,80 +3070,41 @@ td {
   }
 
   .goal-checkin-form {
-    min-width: 92px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
   }
 
-  .goal-checkin-form summary {
-    cursor: pointer;
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 700;
-    list-style: none;
-    border: 2px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 18px;
-    transition: background 0.15s ease, border-color 0.15s ease;
+  .goal-checkin-form h5 { margin: 0 0 12px; font: inherit; font-weight: 800; }
+  .goal-checkin-inline {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(140px, 1fr) auto;
+    gap: 12px;
+    align-items: end;
   }
-
-  .goal-checkin-form summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .goal-checkin-form summary::after {
-    content: "+";
-    margin-left: 8px;
-    font-size: 16px;
-    line-height: 0;
-  }
-
-  .goal-checkin-form[open] summary::after {
-    content: "-";
-  }
-
-  .goal-checkin-form summary:hover {
-    border-color: var(--text);
-    background: var(--accent-soft);
-  }
-
-  .goal-checkin-history summary {
-    cursor: pointer;
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 800;
-  }
-
-  .goal-checkin-form[open] {
-    position: absolute;
-    z-index: 1;
-    width: 270px;
-    margin-top: 44px;
-    padding: 10px;
+  .goal-checkin-inline label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .goal-checkin-inline input {
+    min-height: 44px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface-2);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-  }
-
-  .goal-checkin-form[open] summary {
-    margin-bottom: 8px;
-  }
-
-  .goal-checkin-inline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: end;
-  }
-
-  .goal-checkin-inline input {
-    min-height: 36px;
-    width: 110px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface-1);
     color: var(--text);
-    padding: 8px 10px;
+    padding: 10px 12px;
     font: inherit;
+    font-size: 16px;
+  }
+  .goal-checkin-inline button { min-height: 44px; }
+  .goal-checkin-history summary { cursor: pointer; color: var(--text); font-size: 13px; font-weight: 800; }
+  .member-goal-expanded > *, .member-goal-card-main { min-width: 0; }
+  .goal-chart-wrap.is-single-point .goal-chart { height: 140px; }
+  @media (max-width: 700px) {
+    .goal-checkin-inline { grid-template-columns: minmax(0, 1fr); }
+    .goal-checkin-inline button { width: 100%; }
   }
 
   .small-btn {

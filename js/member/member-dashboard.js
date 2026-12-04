@@ -345,7 +345,7 @@ function renderGoalChart(goal) {
   }).join("");
 
   return `
-    <div class="goal-chart-wrap">
+    <div class="goal-chart-wrap ${points.length === 1 ? "is-single-point" : ""}">
       ${targetValue === null ? "" : `<div class="goal-chart-summary"><span>Latest ${latestValue}${goal.unit ? ` ${window.RipCityUI.text(goal.unit)}` : ""}</span><span>Target ${targetValue}${goal.unit ? ` ${window.RipCityUI.text(goal.unit)}` : ""}</span></div>`}
       <svg viewBox="0 0 ${width} ${height}" class="goal-chart" role="img" aria-label="Goal progress chart">
         ${yAxis}
@@ -449,6 +449,14 @@ function renderMemberGoalCard(goal) {
               ${renderGoalChart(goal)}
             </div>
           </div>
+          ${isCompleted ? "" : `<section class="goal-checkin-form" aria-label="Add a goal check-in">
+            <h5>Check In</h5>
+            <div class="goal-checkin-inline">
+              <label>Date<input type="date" data-goal-checkin-date="${window.RipCityUI.attr(goal.id)}" value="${getTodayString()}" /></label>
+              <label>Value${goal.unit ? ` (${window.RipCityUI.text(goal.unit)})` : ""}<input type="number" step="any" data-goal-checkin-value="${window.RipCityUI.attr(goal.id)}" placeholder="Enter value" /></label>
+              <button class="primary-btn small-btn" type="button" data-save-goal-checkin="${window.RipCityUI.attr(goal.id)}">Save Check-in</button>
+            </div>
+          </section>`}
           <div class="member-goal-actions">
             <label>
               Status
@@ -456,14 +464,6 @@ function renderMemberGoalCard(goal) {
                 ${["active", "paused", "completed"].map(status => `<option value="${status}" ${goal.status === status ? "selected" : ""}>${status[0].toUpperCase() + status.slice(1)}</option>`).join("")}
               </select>
             </label>
-            ${isCompleted ? "" : `<details class="goal-checkin-form">
-              <summary>Check in</summary>
-              <div class="goal-checkin-inline">
-                <input type="date" data-goal-checkin-date="${window.RipCityUI.attr(goal.id)}" value="${getTodayString()}" />
-                <input type="number" step="any" data-goal-checkin-value="${window.RipCityUI.attr(goal.id)}" placeholder="${window.RipCityUI.attr(goal.unit || "value")}" />
-                <button class="primary-btn small-btn" type="button" data-save-goal-checkin="${window.RipCityUI.attr(goal.id)}">Add</button>
-              </div>
-            </details>`}
             ${isOwnGoal ? `<button class="outline-btn" type="button" data-edit-member-goal="${window.RipCityUI.attr(goal.id)}">Edit</button>` : ""}
             ${isOwnGoal ? `<button class="outline-btn danger-outline-btn" type="button" data-delete-member-goal="${window.RipCityUI.attr(goal.id)}">Delete</button>` : ""}
           </div>
