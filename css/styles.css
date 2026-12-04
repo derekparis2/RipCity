@@ -3104,6 +3104,17 @@ td {
   .goal-chart-wrap.is-single-point .goal-chart { height: 140px; }
   @media (max-width: 700px) {
     .goal-checkin-inline { grid-template-columns: minmax(0, 1fr); }
+    .goal-checkin-inline label { grid-template-columns: minmax(0, 1fr); }
+    .goal-checkin-inline input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      max-width: 100%;
+      text-align: left;
+    }
+    .goal-checkin-inline input[type="date"]::-webkit-date-and-time-value {
+      min-width: 0;
+      text-align: left;
+    }
     .goal-checkin-inline button { width: 100%; }
   }
 
