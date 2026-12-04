@@ -31,6 +31,7 @@ function setMemberText(id, value) {
 const MEMBER_WORKOUT_ASSIGNMENT_SELECT = `
   id,
   assigned_date,
+  calendar_removed_at,
   assigned_by,
   target_type,
   target_facility_id,
@@ -586,6 +587,15 @@ async function deleteMemberGoal(goalId) {
   }
 }
 
+function revealExistingGoalCheckin(goalId, recordedDate) {
+  const existing = (goalCheckinsByGoalId[goalId] || []).find(entry => entry.recorded_date === recordedDate);
+  if (!existing) return;
+  const input = document.querySelector(`[data-edit-goal-checkin-value="${existing.id}"]`);
+  const history = input?.closest("details");
+  if (history) history.open = true;
+  input?.focus();
+}
+
 async function saveGoalCheckin(goalId) {
   const dateInput = document.querySelector(`[data-goal-checkin-date="${goalId}"]`);
   const valueInput = document.querySelector(`[data-goal-checkin-value="${goalId}"]`);
@@ -613,7 +623,10 @@ async function saveGoalCheckin(goalId) {
     await loadMemberGoals();
   } catch (error) {
     console.error(error);
-    showMemberGoalsMessage(error.message || "Could not save goal check-in.", true);
+    if (error.code === "23505") revealExistingGoalCheckin(goalId, recordedDate);
+    showMemberGoalsMessage(error.code === "23505"
+      ? "A check-in already exists for this goal on that date. Open Check-in history to edit the existing entry."
+      : error.message || "Could not save goal check-in.", true);
   }
 }
 
@@ -638,7 +651,9 @@ async function updateGoalCheckin(checkinId) {
     await loadMemberGoals();
   } catch (error) {
     console.error(error);
-    showMemberGoalsMessage(error.message || "Could not update goal check-in.", true);
+    showMemberGoalsMessage(error.code === "23505"
+      ? "A check-in already exists for this goal on that date. Choose another date or edit that entry in Check-in history."
+      : error.message || "Could not update goal check-in.", true);
   }
 }
 
@@ -1343,7 +1358,7 @@ async function loadWorkoutHistory() {
   const stats = document.getElementById("member-stats-section");
   const weeklyHistory = document.getElementById("member-weekly-history-list");
 
-  if ((!list && !calendar && !stats && !weeklyHistory) || !currentMemberProfile) return;
+  if ((!list && !calendar && !stats && !weeklyHistory && !document.getElementById("removed-program-history")) || !currentMemberProfile) return;
 
   showWorkoutHistoryMessage("Loading assigned workouts...");
 
@@ -1382,20 +1397,34 @@ async function loadWorkoutHistory() {
       assignments.map(assignment => assignment.id),
       currentMemberProfile.id
     );
-    workoutCalendarAssignments = assignments;
+    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at);
     workoutCalendarLogs = logs;
+    const removedHistory = document.getElementById("removed-program-history");
+    if (removedHistory) {
+      const removed = assignments.filter(assignment => assignment.calendar_removed_at && logs.some(log => log.workout_assignment_id === assignment.id));
+      removedHistory.innerHTML = removed.length ? removed.map(renderWorkoutCalendarRow).join("") : '<p>No removed program workouts with saved results.</p>';
+    }
 
     if (!selectedWorkoutDate) {
       selectedWorkoutDate = today;
     }
 
+    const todayList = document.getElementById("dashboard-today-workouts");
+    if (todayList) {
+      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && assignment.assigned_date === today);
+      todayList.innerHTML = todaysAssignments.length
+        ? todaysAssignments.map(renderWorkoutCalendarRow).join("")
+        : '<p>No workouts assigned for today.</p>';
+    }
     renderTrainingCalendar();
-    updateTrainingCalendarDefaultOpen(assignments, today);
+    updateTrainingCalendarDefaultOpen(workoutCalendarAssignments, today);
     showWorkoutHistoryMessage("");
   } catch (error) {
     console.error(error);
     showWorkoutHistoryMessage(error.message || "Could not load assigned workouts.", true);
     if (calendar) calendar.innerHTML = `<div class="empty-state">Could not load assigned workouts.</div>`;
+    const todayList = document.getElementById("dashboard-today-workouts");
+    if (todayList) todayList.textContent = "Could not load today’s workouts. Reload the page to try again.";
     if (list) list.innerHTML = `<div class="empty-state">Could not load schedule details.</div>`;
   }
 }
@@ -1530,7 +1559,7 @@ function renderWorkoutCalendarRow(assignment) {
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Continue Workout" : "Open Workout";
+  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Continue Workout" : "Open Workout";
 
   return `
     <article class="workout-history-card compact-workout-row">
@@ -1538,7 +1567,7 @@ function renderWorkoutCalendarRow(assignment) {
         <div>
           <p class="eyebrow">${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(assignment.assigned_date))}</p>
           <h4>${window.RipCityUI.text(workout?.title, "Untitled Workout")}</h4>
-          <p>${window.RipCityUI.text(status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
+          <p>${window.RipCityUI.text(assignment.calendar_removed_at ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
           <small>Assigned by ${window.RipCityUI.text(window.RipCityWorkoutData.getAssignmentAssignerName(assignment))}</small>
         </div>
 

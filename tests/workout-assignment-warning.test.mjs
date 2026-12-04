@@ -7,6 +7,7 @@ let warning;
 let reads = 0;
 const query = {
   select() { return this; },
+  is(column,value){assert.equal(column,'calendar_removed_at');assert.equal(value,null);return this;},
   eq(field, value) { assert.equal(field, 'workout.facility_id'); assert.equal(value, 'facility-1'); return this; },
   in(field, values) { assert.equal(field, 'assigned_date'); assert.ok(values.includes('2026-11-21')); return this; },
   order() { return this; },

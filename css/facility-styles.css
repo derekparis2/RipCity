@@ -245,3 +245,27 @@ html:is([data-facility-style="clean"],[data-facility-style="community"],[data-fa
     position:static; inset:auto; margin:0; padding:0; background:transparent; box-shadow:none;
   }
 }
+
+/* Assignment disclosure panels use matching surfaces in alternate themes. */
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .recent-assignment-list {
+  background:var(--surface); color:var(--text); border-color:var(--border);
+}
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .recent-assignment-heading:hover {
+  background:var(--surface-2);
+}
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .recent-assignment-row {
+  border-color:var(--border);
+}
+
+/* Calendar cards use the chosen theme's paired foreground and surface colors. */
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .programming-calendar-workout {
+  background:var(--surface-2); color:var(--text); border-color:var(--border);
+}
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .programming-calendar-workout strong { color:var(--text); }
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .programming-calendar-workout:is(:hover,:focus-within,.is-selected) {
+  background:var(--surface-2); border-color:var(--text);
+}
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .programming-calendar-workout.is-selected { box-shadow:inset 0 0 0 1px var(--text); }
+html:is([data-facility-style="clean"],[data-facility-style="community"],[data-facility-background="light"]) .programming-calendar-day > header button {
+  color:var(--text); text-decoration:underline; text-underline-offset:2px;
+}

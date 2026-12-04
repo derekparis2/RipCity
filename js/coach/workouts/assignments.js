@@ -220,7 +220,7 @@ function canManageWorkoutAssignments(workout) {
 
 async function removeWorkoutAssignment(assignmentId) {
   const assignment = recentWorkoutRows
-    .flatMap(workout => (workout.workout_assignments || []).map(row => ({ ...row, workout })))
+    .flatMap(workout => (workout.workout_assignments || []).filter(row => !row.calendar_removed_at).map(row => ({ ...row, workout })))
     .find(row => row.id === assignmentId);
 
   if (!assignment) return;
@@ -348,7 +348,7 @@ async function assignExistingWorkout(workout) {
     assignedDate,
     assignedDates
   });
-  const rowsToInsert = filterDuplicateAssignmentRows(assignmentRows, workout.workout_assignments || []);
+  const rowsToInsert = filterDuplicateAssignmentRows(assignmentRows, (workout.workout_assignments || []).filter(row => !row.calendar_removed_at));
 
   if (!rowsToInsert.length) {
     showWorkoutMessage("That workout is already assigned to the selected target for that date.", true);
@@ -453,7 +453,7 @@ async function confirmWorkoutAssignmentConflicts(proposed) {
     const { data, error } = await db.from("workout_assignments")
       .select("id,assigned_date,target_type,target_group_id,target_member_profile_id,target_facility_id,workout:workouts!inner(facility_id,title)")
       .eq("workout.facility_id", workoutCoachAccess.membership.facility_id)
-      .in("assigned_date", dates).order("id").range(offset, offset + 499);
+      .is("calendar_removed_at", null).in("assigned_date", dates).order("id").range(offset, offset + 499);
     if (error) throw error;
     existing.push(...(data || []));
     if ((data || []).length < 500) break;

@@ -405,6 +405,59 @@
     }));
   }
 
+  let supportExpiryTimer;
+
+  async function getCurrentStaffAccess(facilityId) {
+    const { data, error } = await db.rpc("get_current_facility_staff_access", { p_facility_id: facilityId });
+    if (error) throw error;
+    return data;
+  }
+
+  function showExpiredPlatformSupport() {
+    document.documentElement.dataset.platformSupport = "expired";
+    // Preserve entered form values, but stop presenting expired editing access.
+    document.querySelectorAll("main > :not(header)").forEach(element => { element.inert = true; });
+    if (document.getElementById("platform-support-expired")) return;
+    const notice = document.createElement("section");
+    notice.id = "platform-support-expired";
+    notice.className = "app-error-notice support-access-notice";
+    notice.setAttribute("role", "alert");
+    const message = document.createElement("p");
+    message.textContent = "Admin Mode expired. Return to Platform and re-enter this facility to continue. Any unsaved changes remain on this page until you leave.";
+    const link = document.createElement("a");
+    link.className = "outline-link";
+    link.href = "platform.html";
+    link.textContent = "Return to Platform";
+    notice.append(message, link);
+    document.body.append(notice);
+  }
+
+  function watchPlatformSupportAccess(facilityId, status) {
+    window.clearTimeout(supportExpiryTimer);
+    if (status?.support_expires_at == null) return;
+    if (status.support_expired) { showExpiredPlatformSupport(); return; }
+    // Use the server's remaining duration rather than trusting the client clock.
+    const delay = Math.min(2147483647, Math.max(1000, Number(status.expires_in_ms) + 100));
+    supportExpiryTimer = window.setTimeout(async () => {
+      try {
+        const fresh = await getCurrentStaffAccess(facilityId);
+        watchPlatformSupportAccess(facilityId, fresh);
+      } catch {
+        window.AppFeedback?.error("Could not verify Admin Mode access. Return to Platform before making further changes.", { key: "support-access" });
+      }
+    }, delay);
+  }
+
+  async function handleStaffAuthorizationError(error, facilityId) {
+    if (!window.RipCityPlatformOwner) return false;
+    try {
+      const status = await getCurrentStaffAccess(facilityId);
+      if (!status?.support_expired) return false;
+      showExpiredPlatformSupport();
+      return true;
+    } catch { return false; } // Keep the original operation error on network/schema failures.
+  }
+
   async function requireApprovedAccess(options = {}) {
     const {
       allowRoles = null,
@@ -470,6 +523,11 @@
     const facilityConfig = getEffectiveFacilityConfiguration(storedFacilityConfig, membership);
     window.RipCityPlatformOwner = isPlatformOwner;
     publishFacilityConfiguration(facilityConfig);
+    if (isPlatformOwner && isCoachRole(membership.role)) {
+      const staffAccess = await getCurrentStaffAccess(membership.facility_id);
+      if (staffAccess?.support_expired) { showExpiredPlatformSupport(); return null; }
+      watchPlatformSupportAccess(membership.facility_id, staffAccess);
+    }
 
     if (!currentPageHasEnabledModule(facilityConfig)) {
       if (onDeniedMessage) onDeniedMessage("This feature is not enabled for your facility.", true);
@@ -539,6 +597,7 @@
     applyFacilityBranding,
     applyFacilityFeatureVisibility,
     applyFacilityLanguage,
+    handleStaffAuthorizationError,
     requireApprovedAccess,
     requireCoachAccess,
     requireMemberAccess,

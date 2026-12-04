@@ -160,7 +160,7 @@
     const byWorkoutDate = new Map();
 
     assignments.forEach(assignment => {
-      const key = `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
+      const key = assignment.calendar_removed_at ? `history:${assignment.id}` : `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
       const current = byWorkoutDate.get(key);
 
       if (!current) {

@@ -11511,3 +11511,15 @@ html[data-member-state]:not([data-member-state="ready"]) .member-main-content > 
 html[data-member-state]:not([data-member-state="ready"]) .member-loading-message { display:block; padding:20px; color:var(--text); }
 body.profile-body:not(.coach-profile-body) .profile-page-intro { display:none; }
 html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mode-card,.user-card) { visibility:hidden; }
+
+.support-access-notice { position:fixed; top:16px; right:16px; z-index:100001; width:min(520px,calc(100vw - 32px)); box-sizing:border-box; display:grid; gap:12px; padding:20px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-left:4px solid #b32638; border-radius:12px; }
+.support-access-notice p { margin:0; }
+.support-access-notice a { justify-self:start; }
+
+/* Program launch preview keeps all seven weekdays readable on narrow screens. */
+.program-launch-week { display:grid; grid-template-columns:repeat(7,minmax(120px,1fr)); overflow-x:auto; gap:8px; padding:12px 0; }
+.program-launch-week > div { padding:12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:10px; }
+.program-launch-week small { display:block; color:var(--muted); }
+.program-launch-week p { font-size:13px; overflow-wrap:anywhere; }
+[data-program-launch-preview] details { margin-block:12px; }
+[data-program-launch-preview] summary { cursor:pointer; padding:10px 0; }

@@ -118,7 +118,7 @@
     const config = normalizeConfig(configuration);
     const registrationTools = mode === "edit" ? `<section class="platform-config-section"><h4>Member registration</h4>
       <label>Facility Code<input name="registration_code" readonly value="${escapeHtml(config.registration_code || "")}"></label>
-      <div class="platform-form-actions"><button type="button" class="outline-btn" data-copy-registration>Copy Registration Link</button><button type="button" class="outline-btn" data-rotate-registration>Rotate Code</button></div>
+      <div class="platform-form-actions"><button type="button" class="outline-btn" data-copy-code>Copy Code</button><button type="button" class="outline-btn" data-copy-registration>Copy Registration Link</button><button type="button" class="outline-btn" data-rotate-registration>Rotate Code</button></div>
       <p class="platform-facility-meta">The code identifies this facility. New members still require approval.</p></section>` : "";
     const slugField = mode === "create" ? `
       <label>Facility Slug<input name="slug" value="${escapeHtml(config.slug)}" placeholder="new-facility" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label>
@@ -244,6 +244,12 @@
           .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       });
     }
+    form.querySelector("[data-copy-code]")?.addEventListener("click", async () => {
+      const code = form.elements.registration_code.value;
+      if (!code) return showMessage("No registration code is available. Reload this facility and try again.", true);
+      try { await copyText(code); showMessage("Facility code copied."); }
+      catch { showMessage("Could not copy the code. Select the Facility Code field and copy it manually.", true); }
+    });
     form.querySelector("[data-copy-registration]")?.addEventListener("click", async () => {
       const url = new URL("signup.html",window.location.href);
       url.searchParams.set("code",form.elements.registration_code.value);

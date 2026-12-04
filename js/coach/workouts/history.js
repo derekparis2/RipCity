@@ -45,6 +45,7 @@ function buildRecentWorkoutSelect(includeOptionalExerciseColumns = true) {
     workout_assignments (
       id,
       assigned_date,
+      calendar_removed_at,
       assigned_by,
       assigner:profiles!workout_assignments_assigned_by_fkey (
         id,
@@ -129,7 +130,7 @@ function renderRecentWorkoutAssignerOptions() {
   const selectedValue = select.value || "all";
   const staff = new Map();
   getReusableWorkoutRows().forEach(workout => {
-    (workout.workout_assignments || []).forEach(assignment => {
+    ((workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at)).forEach(assignment => {
       if (assignment.assigned_by) {
         staff.set(assignment.assigned_by, window.RipCityWorkoutData.getProfileName(assignment.assigner));
       }
@@ -153,7 +154,7 @@ function getRecentWorkoutFilters() {
 }
 
 function workoutMatchesRecentFilters(workout, filters) {
-  const assignments = workout.workout_assignments || [];
+  const assignments = (workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at);
   const targetLabels = assignments.map(getAssignmentTargetLabel);
   const searchableText = [
     workout.title,
@@ -215,7 +216,7 @@ function renderRecentWorkouts() {
   }
 
   list.innerHTML = filteredWorkouts.map(workout => {
-    const assignments = workout.workout_assignments || [];
+    const assignments = (workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at);
     const canManageAssignments = canManageWorkoutAssignments(workout);
     const targetLabels = assignments.map(getAssignmentTargetLabel);
     const targetLabel = targetLabels.length

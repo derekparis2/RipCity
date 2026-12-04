@@ -61,6 +61,7 @@ coach.db={from(table){
   const query={};
   return {
     select(value){assert.match(value,/workout:workouts!inner/);return this;},
+    is(column,value){assert.equal(column,'calendar_removed_at');assert.equal(value,null);return this;},
     eq(key,value){query[key]=value;return this;},
     gte(){return this;},lte(){return this;},order(){return this;},
     async range(start,end){assignmentRequests.push({...query,start});return {data:assignments.filter(row=>row.workout.facility_id===query['workout.facility_id']).slice(start,end+1),error:null};}

@@ -143,6 +143,7 @@ function getProgrammingAssignments() {
 
   recentWorkoutRows.forEach(workout => {
     (workout.workout_assignments || []).forEach(assignment => {
+      if (assignment.calendar_removed_at) return;
       let sourceLabel = "";
       let isDirect = false;
       if (assignment.target_type === "facility") {
@@ -202,7 +203,7 @@ function updateProgrammingSelectionActions() {
     copySelected.textContent = selectedCount ? `Copy Selected (${selectedCount})` : "Copy Selected";
   }
   if (clear) clear.disabled = selectedCount === 0;
-  if (createProgram) createProgram.disabled = selectedCount === 0;
+  if (createProgram) createProgram.textContent = selectedCount ? `Create Program (${selectedCount})` : "Create Program";
   if (unassignSelected) {
     unassignSelected.classList.toggle("hidden", selectedCount === 0);
     unassignSelected.disabled = selectedCount === 0;
@@ -416,7 +417,7 @@ function getSelectedProgrammingRows() {
 
 function getProgrammingCopyPreview() {
   const selectedRows = getSelectedProgrammingRows();
-  const existingRows = recentWorkoutRows.flatMap(workout => (workout.workout_assignments || []).map(assignment => ({ workout, assignment })));
+  const existingRows = recentWorkoutRows.flatMap(workout => (workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at).map(assignment => ({ workout, assignment })));
   const plannedKeys = new Map();
   const rows = programmingCopyDestinations.flatMap(destination => selectedRows.map(row => {
     const dayOffset = Math.round((parseProgrammingDate(row.assignment.assigned_date) - programmingCopySourceStart) / 86400000);

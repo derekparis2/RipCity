@@ -216,6 +216,7 @@ async function saveWorkoutProgram() {
     await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts()]);
     showProgramsMessage("Program saved.");
   } catch (error) {
+    if (await window.RipCityAccess.handleStaffAuthorizationError?.(error, workoutCoachAccess.membership.facility_id)) return;
     console.error(error);
     showProgramsMessage(isMissingProgramsMigration(error)
       ? "Run the workout-program migration in staging before saving programs."
@@ -285,7 +286,7 @@ function renderWorkoutPrograms() {
         </details>
         ${launches.length ? `<details class="program-launch-history">
           <summary>Assigned ${launches.length} time${launches.length === 1 ? "" : "s"}</summary>
-          <div>${launches.map(launch => `<p><strong>${window.RipCityUI.text(getProgramLaunchTarget(launch))}</strong> · starts ${formatDisplayDate(launch.start_date)} · assigned by ${window.RipCityUI.text(launch.assigner?.full_name || launch.assigner?.email || "facility staff")}</p>`).join("")}</div>
+          <div>${launches.map(launch => `<div><p><strong>${window.RipCityUI.text(getProgramLaunchTarget(launch))}</strong> · starts ${formatDisplayDate(launch.start_date)} · assigned by ${window.RipCityUI.text(launch.assigner?.full_name || launch.assigner?.email || "facility staff")}</p><button class="outline-btn small-inline-btn" type="button" data-edit-launch="${window.RipCityUI.attr(launch.id)}">Edit Schedule</button><div data-launch-editor="${window.RipCityUI.attr(launch.id)}" class="hidden"></div></div>`).join("")}</div>
         </details>` : ""}
         <div class="program-launch-form hidden" data-program-launch-form>
           <div class="program-launch-grid">
@@ -301,11 +302,12 @@ function renderWorkoutPrograms() {
               <select data-program-target-id>${getProgramTargetOptions("group")}</select>
             </label>
             <label>
-              Week 1 Starts
+              Starting week
               <input type="date" data-program-start-date value="${getProgramDefaultStartDate()}" />
             </label>
           </div>
-          <p class="field-help">The start date is Week 1 Monday. Future, unstarted workouts stay linked to this program; completed history stays unchanged.</p>
+          <p class="field-help">Choose any date in the starting week. Week 1 begins that Monday; workouts keep their scheduled weekdays, which may fall before the date you select. Future, unstarted workouts stay linked; completed history stays unchanged.</p>
+          <div data-program-launch-preview aria-live="polite"></div>
           <button class="primary-btn" type="button" data-launch-program>Confirm & Start Program</button>
         </div>
       </article>
@@ -317,15 +319,100 @@ function renderWorkoutPrograms() {
     const launchForm = card.querySelector("[data-program-launch-form]");
     const targetType = card.querySelector("[data-program-target-type]");
     const targetId = card.querySelector("[data-program-target-id]");
+    card.querySelectorAll("[data-edit-launch]").forEach(button => button.addEventListener("click", () => openProgramScheduleEditor(button.dataset.editLaunch, card)));
     card.querySelector("[data-edit-program]")?.addEventListener("click", () => openProgramBuilder(programId));
     card.querySelector("[data-archive-program]")?.addEventListener("click", event => archiveWorkoutProgram(programId, event.currentTarget));
-    card.querySelector("[data-toggle-program-launch]")?.addEventListener("click", () => launchForm.classList.toggle("hidden"));
+    card.querySelector("[data-toggle-program-launch]")?.addEventListener("click", () => {
+      launchForm.classList.toggle("hidden");
+      if (!launchForm.classList.contains("hidden")) renderProgramLaunchPreview(programId, card);
+    });
+    card.querySelector("[data-program-start-date]")?.addEventListener("change", () => renderProgramLaunchPreview(programId, card));
     targetType?.addEventListener("change", () => {
       card.querySelector("[data-program-target-label]").textContent = targetType.value === "group" ? "Group" : "Member";
       targetId.innerHTML = getProgramTargetOptions(targetType.value);
     });
     card.querySelector("[data-launch-program]")?.addEventListener("click", event => launchWorkoutProgram(programId, card, event.currentTarget));
   });
+}
+
+async function openProgramScheduleEditor(launchId, card) {
+  const launch = workoutProgramLaunches.find(row => row.id === launchId);
+  const editor = card.querySelector(`[data-launch-editor="${launchId}"]`);
+  if (!launch || !editor) return;
+  editor.classList.remove("hidden");
+  editor.innerHTML = `<div class="program-launch-grid">
+    <label>Assign To<select data-edit-launch-type><option value="group">Group</option><option value="member">Individual Member</option></select></label>
+    <label>Recipient<select data-edit-launch-target></select></label>
+    <label>Starting week<input type="date" data-edit-launch-date value="${window.RipCityUI.attr(launch.start_date)}"></label>
+    </div><p class="field-help">Dates move together by whole weeks, including started and completed workouts. Saved results are preserved. Reassigning keeps existing results in the original recipient’s history.</p>
+    <p data-launch-edit-message role="status" aria-live="polite"></p>
+    <div class="recent-workout-actions"><button type="button" class="primary-btn" data-save-launch>Save Changes</button><button type="button" class="outline-btn" data-cancel-launch>Cancel</button><button type="button" class="outline-btn danger-outline-btn" data-remove-launch>Remove from Calendar</button></div>`;
+  const type = editor.querySelector("[data-edit-launch-type]");
+  const target = editor.querySelector("[data-edit-launch-target]");
+  type.value = launch.target_type;
+  const options = () => { target.innerHTML = getProgramTargetOptions(type.value); };
+  options(); target.value = launch.target_group_id || launch.target_member_profile_id;
+  type.addEventListener("change", options);
+  editor.querySelector("[data-cancel-launch]").addEventListener("click", () => editor.classList.add("hidden"));
+  editor.querySelector("[data-save-launch]").addEventListener("click", () => saveProgramSchedule(launch, editor, false));
+  editor.querySelector("[data-remove-launch]").addEventListener("click", () => saveProgramSchedule(launch, editor, true));
+}
+
+async function saveProgramSchedule(launch, editor, remove) {
+  const type = editor.querySelector("[data-edit-launch-type]").value;
+  const target = editor.querySelector("[data-edit-launch-target]");
+  const rawDate = editor.querySelector("[data-edit-launch-date]").value;
+  const date = rawDate ? formatProgrammingIsoDate(getProgrammingWeekStart(parseProgrammingDate(rawDate))) : "";
+  const message = editor.querySelector("[data-launch-edit-message]");
+  const feedback = (text, error = false) => {
+    if (window.AppFeedback) window.AppFeedback.show(message, text, error, {key:"program-schedule-edit"});
+    else message.textContent = text;
+  };
+  if (!remove && (!target.value || !date)) return feedback("Choose a recipient and starting week.", true);
+  const buttons = [...editor.querySelectorAll("button")];
+  buttons.forEach(button => button.disabled = true);
+  try {
+    const {data:summary,error:summaryError} = await db.rpc("get_program_schedule_edit_summary", {check_launch_id:launch.id});
+    if (summaryError) throw summaryError;
+    const action = remove ? `Remove ${summary.workouts} workouts from the calendar?` : `Change the starting week from ${formatDisplayDate(launch.start_date)} to ${formatDisplayDate(date)} for ${target.selectedOptions[0]?.textContent || "this recipient"}? ${summary.workouts} workouts will be updated.`;
+    if (!window.confirm(`${action} ${summary.with_activity} workouts already have saved activity. Saved results will be preserved${remove ? " in history" : "; dates will move even for completed workouts. If you change recipients, existing results stay in the original recipient’s history"}. The reusable program is unchanged.`)) return;
+    const {error} = await db.rpc("edit_program_launch_schedule", {
+      check_launch_id:launch.id,check_target_type:type,check_target_id:target.value || null,
+      check_start_date:date || null,check_remove:remove,check_expected_activity:summary.with_activity
+    });
+    if (error) throw error;
+    await Promise.all([loadRecentWorkouts(),loadWorkoutPrograms()]);
+    renderProgrammingCalendar();
+    showProgramsMessage(remove ? "Program removed from the calendar. Saved results remain in history." : "Program schedule updated. Saved results were preserved.");
+  } catch(error) {
+    if (await window.RipCityAccess.handleStaffAuthorizationError?.(error, workoutCoachAccess.membership.facility_id)) return;
+    feedback(error.message || "Could not update this program schedule.", true);
+  } finally { buttons.forEach(button => button.disabled = false); }
+}
+
+// Use local calendar arithmetic so DST never moves a prescribed weekday.
+function getProgramLaunchSchedule(items, rawStartDate) {
+  if (!rawStartDate) return [];
+  const monday = getProgrammingWeekStart(parseProgrammingDate(rawStartDate));
+  return items.map(item => {
+    const date = new Date(monday);
+    date.setDate(date.getDate() + (Number(item.week_number) - 1) * 7 + Number(item.day_of_week) - 1);
+    return { ...item, assigned_date: formatProgrammingIsoDate(date) };
+  }).sort((a, b) => a.assigned_date.localeCompare(b.assigned_date) || Number(a.item_order || 0) - Number(b.item_order || 0));
+}
+
+function renderProgramLaunchPreview(programId, card) {
+  const container = card.querySelector("[data-program-launch-preview]");
+  if (!container) return;
+  const schedule = getProgramLaunchSchedule(workoutProgramItems.filter(item => item.program_id === programId), card.querySelector("[data-program-start-date]")?.value);
+  if (!schedule.length) { container.textContent = "Choose a starting week to preview the schedule."; return; }
+  const weeks = [...new Set(schedule.map(item => item.week_number))];
+  container.innerHTML = `<p><strong>First workout: ${window.RipCityUI.text(formatDisplayDate(schedule[0].assigned_date))}</strong></p>${weeks.map((week, weekIndex) => `<details ${weekIndex === 0 ? "open" : ""}><summary>Week ${Number(week)}</summary><div class="program-launch-week">${PROGRAM_DAY_NAMES.map((day, index) => {
+    const workouts = schedule.filter(item => item.week_number === week && Number(item.day_of_week) === index + 1);
+    const date = parseProgrammingDate(schedule.find(item => item.week_number === week).assigned_date);
+    const monday = getProgrammingWeekStart(date); monday.setDate(monday.getDate() + index);
+    return `<div><strong>${day}</strong><small>${window.RipCityUI.text(formatDisplayDate(formatProgrammingIsoDate(monday)))}</small>${workouts.length ? workouts.map(item => `<p>${window.RipCityUI.text(recentWorkoutRows.find(row => row.id === item.source_workout_id)?.title || "Saved workout")}</p>`).join("") : '<p>Rest / no workout</p>'}</div>`;
+  }).join("")}</div></details>`).join("")}`;
 }
 
 async function archiveWorkoutProgram(programId, button) {
@@ -339,6 +426,7 @@ async function archiveWorkoutProgram(programId, button) {
     await loadWorkoutPrograms();
     showProgramsMessage("Program archived. Existing assigned workouts were not changed.");
   } catch (error) {
+    if (await window.RipCityAccess.handleStaffAuthorizationError?.(error, workoutCoachAccess.membership.facility_id)) return;
     console.error(error);
     showProgramsMessage(error.message || "Could not archive program.", true);
     button.disabled = false;
@@ -358,7 +446,7 @@ async function launchWorkoutProgram(programId, card, button) {
   const targetName = card.querySelector("[data-program-target-id]")?.selectedOptions?.[0]?.textContent || "the selected roster";
   const program = workoutPrograms.find(row => row.id === programId);
   if (!targetId || !startDate) return showProgramsMessage("Choose a target and Week 1 start date.", true);
-  if (!window.confirm(`Start ${program?.name || "this program"} for ${targetName} on ${formatDisplayDate(startDate)}? This will create all calendar workouts.`)) return;
+  if (!window.confirm(`Start ${program?.name || "this program"} for ${targetName} in the week of ${formatDisplayDate(startDate)}? First workout: ${formatDisplayDate(getProgramLaunchSchedule(workoutProgramItems.filter(item => item.program_id === programId), startDate)[0]?.assigned_date || startDate)}. This will create all calendar workouts.`)) return;
 
   button.disabled = true;
   button.textContent = "Starting...";
@@ -400,6 +488,7 @@ async function launchWorkoutProgram(programId, card, button) {
     renderProgrammingCalendar();
     showProgramsMessage("Program started and added to the calendar.");
   } catch (error) {
+    if (await window.RipCityAccess.handleStaffAuthorizationError?.(error, workoutCoachAccess.membership.facility_id)) return;
     console.error(error);
     showProgramsMessage(error.message || "Could not start program.", true);
   } finally {

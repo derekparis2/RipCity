@@ -721,6 +721,7 @@ async function loadRecentWorkoutAssignmentsForCoach(facilityId) {
     .from("workout_assignments")
     .select(COACH_WORKOUT_ASSIGNMENT_SELECT.replace("workout:workouts (", "workout:workouts!inner ("))
     .eq("workout.facility_id", facilityId)
+    .is("calendar_removed_at", null)
     .gte("assigned_date", getWorkoutReviewHistoryStartString())
     .lte("assigned_date", getEndOfWeekString())
     .order("assigned_date", { ascending: false })
