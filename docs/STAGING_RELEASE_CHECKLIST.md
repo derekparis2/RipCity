@@ -179,3 +179,63 @@ contributors must verify:
 - A post-release production smoke test and rollback decision owner are named.
 
 If any gate is missing, keep V2 on staging.
+
+## Facility-Platform Final Review — 2026-12-05
+
+Merge the facility-platform PR into `v3-development`, verify the combined diff
+(including any maxes changes), apply only migrations missing from production,
+and then merge the verified integration branch into `main`. Do not replay a
+migration merely because an older GitHub conversation is still open. Local
+Git history is not proof of what was applied manually in SQL Editor.
+
+The final review fixes require no additional migration:
+
+- Facility selection skips a denied (`42501`) membership and continues to other
+  facilities. Unexpected/network failures still surface as errors.
+- Testing Day groups and members use configured `program_key` labels, including
+  Recovery and other custom programs, with legacy member-type fallbacks.
+- Finish failures share the success-feedback key so successful retries clear
+  the persistent error; legacy action-key notices are also dismissed on retry.
+- `tests/facility-review-regressions.test.mjs` exercises these cases.
+
+Earlier Copilot comments are covered by the final implementation:
+
+| Review comment | Final evidence |
+| --- | --- |
+| Support access needs audited expiry/revocation | `20261128120000_harden_facility_access_and_support_expiry.sql` enforces a one-hour support deadline/current owner status, with explicit audited entry/exit and membership restoration. `20261130120000_expose_current_support_access_status.sql` supports expiry feedback. |
+| Legacy direct membership insertion bypasses signup | `20261117120000_harden_facility_onboarding.sql` drops the legacy self-insert policy. |
+| Auth test expects an old signup cache token | `tests/auth-reliability.test.mjs` expects `facility-admin-invites-1`, matching `signup.html`. |
+| Newly created facilities lack habit definitions | `20261117120000_harden_facility_onboarding.sql` seeds shared definitions through a module trigger and repairs active empty catalogs. |
+| Authenticated role cannot execute platform-owner helper | The onboarding hardening migration grants `authenticated` EXECUTE on the boolean helper. |
+| Member workout date initializes before facility context | `initMemberPage` resets selected dates/month after approved access/configuration loads. |
+| Archived facility creates a pending/dashboard loop | `setupPendingPage` checks facility/program availability before redirecting an approved membership. |
+| Workouts and Testing Days need independent gates | `member-training.html` gates each section and Performance control; `applyFacilityFeatureVisibility` applies their individual module requirements. |
+
+Production migration checklist for the facility track (timestamp order):
+
+1. `20261108150000_add_platform_owner_foundation.sql`
+2. `20261108160000_add_facility_configuration.sql`
+3. `20261108170000_add_facility_aware_signup.sql`
+4. `20261108180000_add_platform_facility_provisioning.sql`
+5. `20261108190000_add_platform_admin_invites.sql`
+6. `20261117120000_harden_facility_onboarding.sql`
+7. `20261117133000_require_active_facility_for_staff_invites.sql`
+8. `20261117200000_add_facility_themes_and_program_features.sql`
+9. `20261118120000_add_flexible_facility_programs_and_registration.sql`
+10. `20261121190000_add_facility_style_customization.sql`
+11. `20261128120000_harden_facility_access_and_support_expiry.sql`
+12. `20261130120000_expose_current_support_access_status.sql`
+13. `20261204120000_edit_program_launch_schedules.sql`
+
+This is a checklist, not a command to run all thirteen. Confirm existing
+production application records and skip already-applied files. It assumes the
+previously released workout-program migrations through `20261116120000` are
+present, as reported in the release conversation. Any separately merged maxes
+migrations must be included according to their dependencies; they are not
+covered by this facility-only list.
+
+Derek reported the staging schedule-edit rollback check passed on 2026-12-04.
+The production application state has not been independently checked here.
+After deployment, check facility selection, custom-program Testing Day labels,
+a Finish error followed by a successful retry, login, schedule edits, and
+member workout/goal logging. Keep name/domain changes separate from this release.

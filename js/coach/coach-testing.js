@@ -124,13 +124,14 @@ async function loadTestingFoundation() {
   const facilityId = testingAccess.facilityId;
   const [{ data: groups, error: groupError }, { data: memberships, error: membershipError }] = await Promise.all([
     db.from("groups")
-      .select("id,name,member_type,group_type")
+      .select("id,name,member_type,group_type,program_key")
       .eq("facility_id", facilityId)
       .order("name", { ascending: true }),
     db.from("facility_members")
       .select(`
         id,
         role,
+        program_key,
         profile:profiles!facility_members_profile_id_fkey(id,full_name,email),
         member_profile:member_profiles(id,member_type,sport,age_group)
       `)
@@ -147,6 +148,7 @@ async function loadTestingFoundation() {
     const memberProfile = normalizeJoinedOne(row.member_profile);
     return {
       id: memberProfile?.id,
+      programKey: row.program_key || memberProfile?.member_type || (row.role === "h2k_member" ? "h2k" : "athlete"),
       memberType: memberProfile?.member_type || (row.role === "h2k_member" ? "h2k" : "athlete"),
       name: row.profile?.full_name || "Unnamed Member",
       email: row.profile?.email || "",
@@ -178,6 +180,11 @@ function memberGroupNames(memberId) {
   return testingGroups.filter(group => groupIds.has(group.id)).map(group => group.name);
 }
 
+function getTestingGroupProgramLabel(group) {
+  const key = group.program_key || (group.member_type === "both" ? null : group.member_type);
+  return key ? window.RipCityAccess.getProgramLabel(window.RipCityFacility, key) : "All programs";
+}
+
 function renderTestingGroups(selectedIds = [...selectedTestingGroupIds]) {
   const list = document.getElementById("testing-group-list");
   if (!list) return;
@@ -190,7 +197,7 @@ function renderTestingGroups(selectedIds = [...selectedTestingGroupIds]) {
 
   list.innerHTML = testingGroups.map(group => `
     <label class="assignment-checkbox-chip">
-      <span><strong>${window.RipCityUI.text(group.name)}</strong><small>${window.RipCityUI.text(group.member_type === "both" ? "All programs" : window.RipCityAccess.getProgramLabel(window.RipCityFacility, group.member_type))}</small></span>
+      <span><strong>${window.RipCityUI.text(group.name)}</strong><small>${window.RipCityUI.text(getTestingGroupProgramLabel(group))}</small></span>
       <input data-testing-group type="checkbox" value="${window.RipCityUI.attr(group.id)}" ${selected.has(group.id) ? "checked" : ""} />
     </label>
   `).join("");
@@ -203,7 +210,7 @@ function renderTestingMembers(selectedIds = [...selectedTestingMemberIds]) {
   const search = document.getElementById("testing-member-search")?.value.trim().toLowerCase() || "";
   const filtered = testingMembers.filter(member => {
     const groupNames = memberGroupNames(member.id);
-    return !search || `${member.name} ${member.email} ${member.memberType} ${groupNames.join(" ")}`.toLowerCase().includes(search);
+    return !search || `${member.name} ${member.email} ${member.memberType} ${member.programKey || ""} ${window.RipCityAccess.getProgramLabel(window.RipCityFacility, member.programKey || member.memberType)} ${groupNames.join(" ")}`.toLowerCase().includes(search);
   });
 
   if (!filtered.length) {
@@ -217,7 +224,7 @@ function renderTestingMembers(selectedIds = [...selectedTestingMemberIds]) {
       <label class="assignment-checkbox-chip">
         <span>
           <strong>${window.RipCityUI.text(member.name)}</strong>
-          <small>${window.RipCityUI.text(window.RipCityAccess.getProgramLabel(window.RipCityFacility, member.memberType))}${groups.length ? ` · ${window.RipCityUI.text(groups.join(", "))}` : " · No group"}</small>
+          <small>${window.RipCityUI.text(window.RipCityAccess.getProgramLabel(window.RipCityFacility, member.programKey || member.memberType))}${groups.length ? ` · ${window.RipCityUI.text(groups.join(", "))}` : " · No group"}</small>
         </span>
         <input data-testing-member type="checkbox" value="${window.RipCityUI.attr(member.id)}" ${selected.has(member.id) ? "checked" : ""} />
       </label>
@@ -244,7 +251,7 @@ function updateTestingRosterSummary() {
   if (roster) roster.innerHTML = rosterMarkup;
   if (outline) {
     outline.innerHTML = members.length
-      ? members.map(member => `<div class="testing-outline-item"><strong>${window.RipCityUI.text(member.name)}</strong><span>${window.RipCityUI.text(window.RipCityAccess.getProgramLabel(window.RipCityFacility, member.memberType))}</span></div>`).join("")
+      ? members.map(member => `<div class="testing-outline-item"><strong>${window.RipCityUI.text(member.name)}</strong><span>${window.RipCityUI.text(window.RipCityAccess.getProgramLabel(window.RipCityFacility, member.programKey || member.memberType))}</span></div>`).join("")
       : `<span class="muted-small">No participants selected.</span>`;
   }
   renderTestingBuilderReview();
@@ -924,6 +931,7 @@ async function handleTestingDayAction(button) {
   }
 
   try {
+    window.AppFeedback?.dismiss("testing-day-action");
     button.disabled = true;
     if (action === "finish") button.textContent = "Finishing...";
     if (action === "remove") {
@@ -958,7 +966,7 @@ async function handleTestingDayAction(button) {
     const message = action === "finish" && /Record a result, mark Not Tested, or mark the athlete absent/i.test(rawMessage)
       ? 'Finish every outcome first: enter a result, check "Did not complete" for a skipped test, or mark the athlete as not participating.'
       : rawMessage;
-    window.AppFeedback?.error(message, { key: "testing-day-action" });
+    window.AppFeedback?.error(message, { key: "testing-day-message" });
     if (cardFeedback) {
       cardFeedback.textContent = message;
       cardFeedback.classList.remove("hidden");

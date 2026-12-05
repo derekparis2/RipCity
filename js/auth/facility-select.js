@@ -14,7 +14,14 @@
     const memberships = profile.facility_members || [];
     const approved = memberships.filter(row => row.status === 'approved');
     for (const membership of approved) {
-      const config = await window.RipCityAccess.getFacilityConfiguration(membership.facility_id);
+      let config;
+      try {
+        config = await window.RipCityAccess.getFacilityConfiguration(membership.facility_id);
+      } catch (error) {
+        // An archived/revoked membership must not hide the caller's other facilities.
+        if (error.code === "42501") continue;
+        throw error;
+      }
       if (config.status !== 'active') continue;
       const button = document.createElement('button');
       button.type = 'button';
