@@ -133,3 +133,35 @@ state.provider = optionalFields;
 response = await handler(request()); assert.equal(response.status, 200);
 assert.ok(JSON.parse(state.calls.filter(c => c.url.includes('generativelanguage')).at(-1).options.body).generationConfig.responseJsonSchema, 'provider receives structured output schema');
 console.log('Optional null/missing fields, numeric targets, and field-specific validation checks passed');
+
+let schemaAttempts = 0;
+const compatibilityHandler = createHandler({ env, fetcher: async (url, options) => {
+  if (url.includes('generativelanguage')) {
+    schemaAttempts++;
+    if (schemaAttempts === 1) return Response.json({ error: { status: 'INVALID_ARGUMENT', message: 'responseJsonSchema.anyOf is unsupported' } }, { status: 400 });
+    assert.equal(JSON.parse(options.body).generationConfig.responseJsonSchema, undefined);
+    assert.equal(JSON.parse(options.body).generationConfig.responseMimeType, 'application/json');
+  }
+  return fetcher(url, options);
+} });
+response = await compatibilityHandler(request());
+assert.equal(response.status, 200);
+assert.equal(schemaAttempts, 2, 'schema incompatibility gets one JSON-only retry');
+let rejectedAttempts = 0;
+const logs = [];
+const rejectedHandler = createHandler({ env, logger: { error: (...args) => logs.push(args) }, fetcher: async (url, options) => {
+  if (url.includes('generativelanguage')) {
+    rejectedAttempts++;
+    return Response.json({ error: { status: 'INVALID_ARGUMENT', message: 'maxOutputTokens rejected server-secret Bearer user-jwt' } }, { status: 400 });
+  }
+  return fetcher(url, options);
+} });
+response = await rejectedHandler(request());
+assert.equal(response.status, 502);
+const errorText = JSON.stringify(await response.json());
+assert.match(errorText, /INVALID_ARGUMENT/);
+assert.match(errorText, /maxOutputTokens/);
+assert.ok(!errorText.includes('server-secret') && !errorText.includes('user-jwt'));
+assert.ok(!JSON.stringify(logs).includes('server-secret') && !JSON.stringify(logs).includes('user-jwt'));
+assert.equal(rejectedAttempts, 1, 'unrelated errors are not automatically retried');
+console.log('Provider schema compatibility, detailed errors, and credential redaction checks passed');

@@ -121,7 +121,7 @@ const explanationSchema = object({ error: string(2000) }, ['error']);
 
 export const config = { rateLimit: { action: 'rate_limit', aggregateBy: 'ip', windowSize: 60, windowLimit: 5 } };
 
-export function createHandler({ env = process.env, fetcher = fetch } = {}) {
+export function createHandler({ env = process.env, fetcher = fetch, logger = console } = {}) {
   return async request => {
     try {
       if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -187,19 +187,41 @@ export function createHandler({ env = process.env, fetcher = fetch } = {}) {
       if (isProgram && stage === 'plan') instruction = `Plan a coach-reviewed training program. Return JSON only: {name,description,sessions:[{week_number,day_of_week,title,brief}]}. Extract the program name, shared rules, progression and all week/day sessions faithfully from the request. Include exactly the weeks and days in options (Monday=1, Sunday=7), maximum 32 sessions. If the request explicitly conflicts with those options, return {"error":"Explain which week/day settings to change"}. Each session needs a title and a concise brief identifying its prescription and references to shared rules. Keep each brief under 500 characters; the full original request will be sent again for each workout. Do not generate exercise arrays yet. Never merge separate days or weeks. Do not invent extra training or change time caps. If requested tracking is unsupported by ordinary workout fields, preserve it as coach notes rather than claim to create new app features. When revising, use the original program as context. Never save or assign anything.`;
       else if (isProgram && stage === 'session') instruction += ` Generate ONLY the requested session from the full program, not all sessions. The full original request is authoritative: preserve shared prep, ankle rules, prescribed exercise order, sets, reps, rest, time caps, weekly progression and substitutions for this EXACT week/day. Title must include Week ${session.week_number} and the training day. Do not merge weeks, reuse another week's dose, add extra work or guess athlete loads. Preserve timing, RPE, unilateral instructions and tracking instructions in reps/rest_time/coach_note and description. These are notes, not newly implemented tracking fields. Existing input types are the only logging modes available. Return ONE workout in the original schema. Up to 8 blocks, 30 exercises and 10 sets per exercise.`;
       else if (isProgram) instruction += ` Instead of one workout return {name,description,duration_weeks,workouts:[complete workout objects],schedule:[{week_number,day_of_week,workout_index}]}, matching every selected week/day exactly once. Up to 32 distinct workouts and 960 total exercises. workout_index is zero based. Do not reuse sessions when separate workouts are requested.`;
-      const response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`, {
-        method: 'POST', signal: AbortSignal.timeout(isProgram ? 40000 : 25000), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: instruction }] },
+      const generationBody = { systemInstruction: { parts: [{ text: instruction }] },
           contents: [{ role: 'user', parts: [{ text: JSON.stringify({ request: prompt, group: group.name, options: isProgram ? body.options : undefined, plan: plan ? { name: plan.name, description: plan.description } : undefined, session,
             library: library.map(({ id, name, input_type, equipment, category }) => ({ id, name, input_type, equipment, category })), previous }) }] }],
           generationConfig: { responseMimeType: 'application/json',
-            ...((!isProgram || stage !== 'complete') ? { responseJsonSchema: { anyOf: [isProgram && stage === 'plan' ? planSchema : workoutSchema, explanationSchema] } } : {}), maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : 8000 } }),
+            ...((!isProgram || stage !== 'complete') ? { responseJsonSchema: { anyOf: [isProgram && stage === 'plan' ? planSchema : workoutSchema, explanationSchema] } } : {}), maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : 8000 } };
+      const providerSignal = AbortSignal.timeout(isProgram ? 40000 : 25000);
+      const ask = payload => fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`, {
+        method: 'POST', signal: providerSignal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: JSON.stringify(payload),
       });
+      let response = await ask(generationBody);
+      let providerError = null;
+      if (response.status === 400 && generationBody.generationConfig.responseJsonSchema) {
+        providerError = await response.json().catch(() => ({}));
+        if (/schema|anyof|any_of|nullable|constraint|responsejson|response_json/i.test(String(providerError.error?.message || ''))) {
+          // Some models reject parts of JSON Schema. Keep JSON output plus our
+          // complete server validation; never switch providers or retry quota errors.
+          delete generationBody.generationConfig.responseJsonSchema;
+          response = await ask(generationBody);
+          providerError = null;
+        }
+      }
       if (response.status === 429) return json({ error: 'AI rate or quota limit reached. Your completed sessions are kept; wait and resume.', retry_after: response.headers?.get('retry-after') || null }, 429);
       if (!response.ok) {
-        const providerError = await response.json().catch(() => ({}));
-        console.error('AI provider request failed', { status: response.status, code: providerError.error?.status || 'unknown' });
-        fail(response.status === 404 ? 'The configured AI model is unavailable. Check GEMINI_MODEL in Netlify.' : 'AI provider rejected the request. Your completed sessions are kept. Try again or check the function logs.', 502);
+        providerError ||= await response.json().catch(() => ({}));
+        const code = String(providerError.error?.status || 'unknown').replace(/[^A-Z0-9_]/gi, '').slice(0, 60);
+        let detail = String(providerError.error?.message || 'No details provided.');
+        for (const secret of [env.GEMINI_API_KEY, token, token?.replace(/^Bearer /, ''), prompt]) {
+          if (secret) detail = detail.split(secret).join('[redacted]');
+        }
+        detail = detail.replace(/AIza[\w-]+/g, '[redacted]').replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]').replace(/[\r\n]+/g, ' ').slice(0, 600);
+        logger.error('AI provider request failed', { status: response.status, code, detail });
+        if (response.status === 404) fail('The configured AI model is unavailable. Check GEMINI_MODEL in Netlify.', 502);
+        if (response.status === 401 || response.status === 403 || /API_KEY_INVALID/i.test(code) || /API key not valid/i.test(detail)) fail('Gemini could not authorize the API key or model. Check GEMINI_API_KEY and model access in AI Studio.', 502);
+        fail(`Gemini rejected the request (${response.status}, ${code}): ${detail} Completed sessions are kept.`, 502);
       }
       const result = await response.json();
       if (result.candidates?.[0]?.finishReason === 'MAX_TOKENS') fail('AI output was cut off. Retry this session; completed sessions are kept.', 502);
