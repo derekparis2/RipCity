@@ -2,6 +2,8 @@
 (() => {
   let result = null;
   let busy = false;
+  let programJob = null;
+  let controller = null;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const mode = () => node('ai-workout-panel')?.dataset?.aiMode || 'workout';
   const node = id => document.getElementById(id);
@@ -14,13 +16,14 @@
     busy = value;
     for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-group', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
     for (const input of node('ai-program-days')?.querySelectorAll('input') || []) input.disabled = value;
-    node('ai-workout-generate').textContent = value ? 'Drafting…' : result ? 'Revise Draft' : 'Generate Draft';
+    node('ai-workout-generate').textContent = value ? 'Drafting…' : programJob ? 'Resume Program' : result ? 'Revise Draft' : 'Generate Draft';
+    const stop = node('ai-workout-cancel'); if (stop) stop.hidden = !value || !controller;
     node('ai-workout-panel').setAttribute('aria-busy', String(value));
   }
   function render() {
     const preview = node('ai-workout-preview');
     preview.replaceChildren();
-    if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = true; return; }
+    if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = !programJob; return; }
     const add = (tag, text, parent = preview) => { const element = document.createElement(tag); element.textContent = text; parent.append(element); return element; };
     function renderWorkout(workout, parent) {
       add('p', `${workout.focus} · ${workout.estimated_minutes} min`, parent);
@@ -70,18 +73,19 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (!node('ai-workout-panel')) return;
     for (const id of ['ai-program-weeks','ai-program-days']) node(id)?.addEventListener('change', () => {
-      result = null; render(); lock(false);
+      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false);
       message('Draft settings changed. Generate a new preview.');
     });
     node('ai-workout-group').addEventListener('change', () => {
-      result = null; render(); lock(false); message('Group changed. Generate a new draft for this group.');
+      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); message('Group changed. Generate a new draft for this group.');
     });
     node('ai-workout-discard').addEventListener('click', () => {
-      result = null; render(); lock(false); message('Draft discarded. Your builder is unchanged.');
+      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); message('Draft discarded. Your builder is unchanged.');
     });
+    node('ai-workout-cancel')?.addEventListener('click', () => controller?.abort());
     node('ai-workout-generate').addEventListener('click', async () => {
       if (busy) return;
-      const prompt = node('ai-workout-prompt').value.trim();
+      const prompt = node('ai-workout-prompt').value.trim() || programJob?.prompt || '';
       if (!prompt) { message('Describe the workout or the change you want.', true); return; }
       if (!workoutCoachAccess || editingProgrammingAssignmentId || editingProgramItemId) { message('Open a new workout before generating a draft.', true); return; }
       if (!node('ai-workout-group').value) {
@@ -96,24 +100,39 @@
       if (mode() === 'program' && (!Number.isInteger(options.weeks) || options.weeks < 1 || options.weeks > 8 || !options.days.length || options.weeks * options.days.length > 32)) {
         message('Choose 1–8 weeks and training days, up to 32 total sessions.', true); return;
       }
+      controller = new AbortController();
       lock(true); message('Creating a draft for your review…');
       try {
         const { data, error } = await db.auth.getSession();
         if (error || !data.session) throw new Error('Sign in again to generate a draft.');
-        const response = await fetch('/.netlify/functions/ai-workout', { method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
-          body: JSON.stringify({ facility_id: workoutCoachAccess.membership.facility_id,
-            group_id: node('ai-workout-group').value, mode: mode(), options, prompt, draft: result?.draft || null }),
-          signal: AbortSignal.timeout(70000) });
+        const request = async (body, signal) => {
+          const response = await fetch('/.netlify/functions/ai-workout', { method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+            body: JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(70000)]) });
+          let payload;
+          try { payload = await response.json(); } catch { throw new Error(response.status === 429 ? 'Rate limit reached. Wait a minute, then resume; completed sessions are kept.' : 'AI drafts are unavailable. Completed sessions and your previous draft are kept.'); }
+          if (!response.ok) throw new Error(payload.error || 'Could not create a draft. Completed sessions are kept; resume to retry.');
+          return payload;
+        };
         let payload;
-        try { payload = await response.json(); } catch { throw new Error(response.status === 429 ? 'Too many requests. Wait a minute and try again.' : 'AI drafts are unavailable. Your builder is unchanged.'); }
-        if (!response.ok) throw new Error(payload.error || 'Could not create a draft.');
+        if (mode() === 'program') {
+          if (programJob && programJob.prompt !== prompt && programJob.sessions.length && !window.confirm('Changing the instructions will restart generation. Discard the partially generated program?')) return;
+          if (!programJob || programJob.prompt !== prompt) programJob = window.RipCityAIProgramGeneration.createJob({ prompt, options,
+            facilityId: workoutCoachAccess.membership.facility_id, groupId: node('ai-workout-group').value, previous: result?.draft || null });
+          payload = await window.RipCityAIProgramGeneration.run(programJob, { request, signal: controller.signal,
+            onProgress: ({ completed, total, slot, planning, waiting }) => {
+              const progress = node('ai-program-progress'); if (progress) { progress.hidden = false; progress.max = total; progress.value = completed; }
+              message(planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
+            } });
+          programJob = null;
+        } else payload = await request({ facility_id: workoutCoachAccess.membership.facility_id,
+          group_id: node('ai-workout-group').value, mode: 'workout', prompt, draft: result?.draft || null }, controller.signal);
         if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
         render(); node('ai-workout-prompt').value = '';
         message(result.program ? 'Review the entire schedule and each workout. Request changes or explicitly approve saving. Nothing is saved or assigned yet.' : 'Review the draft below. Request changes, or choose Use Draft. Nothing is saved yet.');
-      } catch (error) { message(error.name === 'TimeoutError' ? 'Generation timed out. Your previous draft and builder are unchanged.' : error.message, true); }
-      finally { lock(false); }
+      } catch (error) { message(error.name === 'AbortError' ? 'Generation stopped. Completed sessions are kept in this tab; choose Resume Program to continue.' : error.name === 'TimeoutError' ? 'Generation timed out. Completed sessions are kept; resume to retry.' : error.message, true); }
+      finally { controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(false); }
     });
     node('ai-workout-use').addEventListener('click', async () => {
       if (busy || !result) return;

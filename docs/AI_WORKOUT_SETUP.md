@@ -60,14 +60,17 @@ not available while editing a program slot or calendar occurrence.
   equipment, and category; the preview labels them New exercise. They are added
   to the library only on explicit save, with matching names reused and no
   generated video URLs. Discarded/failed drafts do not leave new exercises.
-- No short word-count/textarea limit. The endpoint bounds a request to 200,000
+- No short word-count/textarea limit. The endpoint bounds a request to 2,000,000
   characters and the instruction to 150,000; oversized requests are rejected
   without truncation. Provider context/free-quota limits still apply.
 - Workout limits: 300 library exercises, 8 blocks, 30 exercises, 10 sets per
   exercise, 6,000 output tokens, provider timeout 25 seconds.
-- Program preview limits: 1–8 weeks, 32 scheduled sessions, 12 unique workouts,
-  120 total exercises, 16,000 output tokens, provider timeout 40 seconds.
-  Existing-workout repetition is visible in the full week/day preview.
+- Program preview limits: 1–8 weeks, 32 scheduled sessions, 32 distinct workouts,
+  960 total exercises. Generation first plans the schedule, then generates each
+  session separately with a 40-second provider timeout. Requests are paced at
+  least 15 seconds apart for the free tier. Progress and Stop/Resume controls
+  keep completed sessions in the open tab after errors; incomplete packages
+  cannot be approved. Closing/reloading the tab discards unsaved progress.
 - Netlify endpoint rate rule: 5 requests/minute/IP. This is an abuse control,
   not a durable per-user daily budget. Initial access requires a server allowlist.
 - Provider quota/rate errors stop generation; there is no paid fallback/retry.
@@ -124,7 +127,8 @@ and saved workouts remain available. Apply the program-save migration to product
 ## Program approval extension
 
 Apply `supabase/migrations/20261206120000_save_ai_program_drafts.sql` in staging,
-then run `sql/diagnostics/test_ai_program_drafts.sql`. The latter creates only
+then apply `supabase/migrations/20261206140000_expand_ai_program_capacity.sql`
+before running `sql/diagnostics/test_ai_program_drafts.sql`. The latter creates only
 fake fixtures and rolls them all back. It verifies staff access, isolation,
 rollback, new-exercise linking, complete schedules, no auto-launch, and retries.
 These SQL checks have been prepared but have not been executed by Codex.
@@ -134,3 +138,22 @@ every slot plus every workout's blocks/prescriptions. Revise before approving.
 Approval saves the entire package atomically and records a private idempotency
 receipt: retrying the same approval returns the same program. Open Programs to
 launch through the existing recipient/start-week/conflict workflow.
+
+
+## Large program generation — 2026-12-06
+
+The pasted H2K FORCE + ELASTICITY prescription requires 16 separate sessions,
+which exceeded the original 12-workout/120-exercise package limits. The new
+coordinator generates a plan and one complete workout per slot, preserving the
+full original prescription on each call. Set 4 weeks and Monday, Tuesday,
+Thursday, Friday to match that prompt. Revisions use the original workout for
+the matching slot, and still produce a full new preview before approval.
+
+The updated rollback check includes 16 distinct workouts and 160 exercise rows,
+covering both previous limits. Codex has not run this expanded SQL check or
+the real provider against the H2K prompt. Local tests now cover 40 test files.
+
+No provider quotas were increased and no paid fallback was added. If Google
+returns a daily quota error, completed sessions remain in the tab; resume when
+the allowance is available. A program takes multiple requests (one plan plus
+one per workout), so it uses more of the free allowance than one workout.

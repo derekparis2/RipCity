@@ -73,7 +73,9 @@
             <button class="outline-btn" type="button" id="ai-workout-generate">Generate Draft</button>
             <button class="primary-btn" type="button" id="ai-workout-use" hidden>Use Draft</button>
             <button class="outline-btn" type="button" id="ai-workout-discard" hidden>Discard</button>
+            <button class="outline-btn" type="button" id="ai-workout-cancel" hidden>Stop</button>
           </div>
+          <progress id="ai-program-progress" hidden aria-label="Program generation progress"></progress>
           <p id="ai-workout-message" role="status" aria-live="polite"></p>
           <div id="ai-workout-preview" hidden></div>
         </details>
@@ -249,7 +251,8 @@
   <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;ai=programs-3&amp;errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/assignments.js?v=workflow-hotfix-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/history.js?v=workflow-hotfix-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/ai-draft.js?v=page-split-4"></script>
+  <script src="js/coach/workouts/ai-program-generation.js?v=1"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=session-generation-5"></script>
   <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;ai=programs-3&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

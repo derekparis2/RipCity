@@ -20,15 +20,21 @@ const workout = { title: 'Upper', focus: 'Strength', description: 'Review', esti
 const context = vm.createContext({
   document: { getElementById: node, addEventListener(name, fn) { ready = fn; }, createElement: element },
   window: { confirm: () => confirmed, crypto: { randomUUID: () => 'import-id' } }, Option: function(label, value) { return { label, value }; },
-  AbortSignal, workoutCoachAccess: { membership: { facility_id: 'facility' } },
+  AbortSignal, AbortController, workoutCoachAccess: { membership: { facility_id: 'facility' } },
   editingProgrammingAssignmentId: null, editingProgramItemId: null, workoutFormDirty: true,
   availableGroups: [{ id: 'group', name: '7pm group' }],
   db: { auth: { getSession: async () => ({ data: { session: { access_token: 'jwt' } } }) }, rpc: async (name, args) => { saves.push({ name, args }); return saveFails ? { error: { message: 'Network unavailable' } } : { data: 'saved-program' }; } },
   loadWorkoutIntoBuilder: (value, options) => { imported = { value, options }; },
   updateAssignmentControls() {}, updateWorkoutBuilderOutline() {},
-  fetch: async () => { calls++; return fail ? { ok: false, json: async () => ({ error: 'Quota exhausted' }) }
+  fetch: async (_url, options) => { calls++;
+    const body = JSON.parse(options.body);
+    if (body.stage === 'plan') return { ok: true, json: async () => ({ plan: { name: 'Upper program', description: 'Review', sessions: [1,2].map(week_number => ({ week_number, day_of_week: 1, title: 'Upper', brief: 'Upper body' })) } }) };
+    if (body.stage === 'session') return { ok: true, json: async () => ({ workout, draft: { title: 'Upper' }, session_index: body.session_index }) }; return fail ? { ok: false, json: async () => ({ error: 'Quota exhausted' }) }
     : { ok: true, json: async () => (nextPayload || { workout, draft: { title: 'revision' }, group_id: 'group' }) }; },
 });
+vm.runInContext(fs.readFileSync('js/coach/workouts/ai-program-generation.js', 'utf8'), context);
+const runProgram = context.window.RipCityAIProgramGeneration.run;
+context.window.RipCityAIProgramGeneration.run = (job, options) => runProgram(job, { ...options, pause: async () => {}, now: () => 100000 });
 vm.runInContext(fs.readFileSync('js/coach/workouts/ai-draft.js', 'utf8'), context);
 ready(); context.window.initializeAIWorkoutDraft();
 assert.equal(node('ai-workout-panel').hidden, false);

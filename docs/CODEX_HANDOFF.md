@@ -470,3 +470,18 @@ with AI. Workout Builder retains Draft Workout with AI for one session. Both
 pages reuse `ai-draft.js`, with fixed page-specific draft modes. Program approval
 refreshes the Programs/workout library in place without using builder-only globals.
 No further migration is needed for this relocation.
+
+
+### AI large-program capacity — 2026-12-06
+
+Derek's detailed 4-week/16-session H2K prescription exceeded the original
+12-workout/120-exercise limits. Program drafts now use a resumable plan +
+per-session coordinator, with progress, cancellation, and 15-second request
+pacing. Caps: 32 distinct workouts, 32 schedule slots, 960 exercise rows, 8 weeks.
+No partial package can be approved; existing drafts/builders stay unchanged.
+
+- Apply forward migration `20261206140000_expand_ai_program_capacity.sql` after
+  the already-applied program-save migration; do not rerun/edit the old one.
+- Run the updated `sql/diagnostics/test_ai_program_drafts.sql` in staging: it now
+  includes 16 distinct sessions and more than the old 120 exercise rows.
+- 40 local test files pass. Expanded SQL/live-provider checks are still pending.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHandler, validateDraft, validateProgram } from '../netlify/functions/ai-workout.mjs';
+import { createHandler, validateDraft, validateProgram, validateProgramPlan } from '../netlify/functions/ai-workout.mjs';
 const facility = '11111111-1111-4111-8111-111111111111';
 const group = '22222222-2222-4222-8222-222222222222';
 const template = { id: '33333333-3333-4333-8333-333333333333', name: 'Dumbbell Row', input_type: 'weight_reps', description: 'Library instructions', video_url: '' };
@@ -94,3 +94,23 @@ response = await handler(request({ mode: 'program', options })); assert.equal(re
 payload = await response.json(); assert.equal(payload.program.schedule.length, 2); assert.equal(payload.draft.workouts[0].blocks[0].exercises[0].template_id, template.id);
 response = await handler(request({ mode: 'program', options, draft: payload.draft })); assert.equal(response.status, 200, 'full program revisions validated');
 console.log('AI program coverage, new exercises, duplicate days, bounds, and revisions passed');
+
+const sessions16 = Array.from({ length: 4 }, (_, w) => [1,2,4,5].map(day_of_week => ({ week_number: w+1, day_of_week, title: `Week ${w+1}`, brief: 'Follow the source prescription' }))).flat();
+const options16 = { weeks: 4, days: [1,2,4,5] };
+const plan16 = { name: 'H2K FORCE + ELASTICITY', description: 'Original prescriptions', sessions: sessions16 };
+assert.equal(validateProgramPlan(plan16, options16).sessions.length, 16);
+const program16 = { name: plan16.name, description: '', duration_weeks: 4, workouts: sessions16.map(() => draft), schedule: sessions16.map((s, workout_index) => ({ week_number: s.week_number, day_of_week: s.day_of_week, workout_index })) };
+assert.equal(validateProgram(program16, [template], options16).workouts.length, 16);
+state.provider = plan16;
+response = await handler(request({ mode: 'program', stage: 'plan', options: options16 }));
+assert.equal(response.status, 200); assert.equal((await response.json()).plan.sessions.length, 16);
+state.provider = draft;
+response = await handler(request({ mode: 'program', stage: 'session', options: options16, plan: plan16, session_index: 8 }));
+assert.equal(response.status, 200); const singleSession = await response.json(); assert.equal(singleSession.session_index, 8); assert.match(singleSession.workout.title, /Week 3 Monday/);
+response = await handler(request({ mode: 'program', stage: 'session', options: options16, plan: plan16, session_index: 99 }));
+assert.equal(response.status, 400);
+console.log('16-workout capacity and per-session server generation checks passed');
+
+const largerProgram = structuredClone(program16);
+largerProgram.workouts.forEach(w => { w.blocks[0].exercises = Array.from({ length: 10 }, () => structuredClone(draft.blocks[0].exercises[0])); });
+assert.equal(validateProgram(largerProgram, [template], options16).workouts.length, 16, '160 exercises exceed the old 120 cap and are now supported');
