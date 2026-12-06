@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "OneBetter Performance",
+  "short_name": "OneBetter",
+  "start_url": "/login.html",
+  "scope": "/",
+  "display": "browser",
+  "icons": [
+    {
+      "src": "/assets/icons/onebetter-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/onebetter-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

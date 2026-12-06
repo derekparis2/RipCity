@@ -14,6 +14,11 @@
   <link rel="stylesheet" href="css/app-layout.css?v=consistent-spacing-4" />
   <script src="js/shared/feedback.js?v=visible-errors-1"></script>
   <link rel="stylesheet" href="css/feedback.css?v=visible-errors-1" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=1">
+  <meta name="apple-mobile-web-app-title" content="OneBetter">
+  <link rel="manifest" href="/site.webmanifest?v=1">
+  <link rel="stylesheet" href="css/ai-workout.css?v=programs-3">
 </head>
 <body class="auth-body">
   <main class="app-shell coach-page coach-programming-page">
@@ -125,6 +130,34 @@
           <div><p class="eyebrow">REUSABLE PROGRAMS</p><h4>Build weeks once, then keep every future schedule linked.</h4><p>Start from scratch or turn selected calendar workouts into a program. Future, unstarted workouts update when the program changes; completed history stays unchanged.</p></div>
           <button class="primary-btn" id="create-program-btn" type="button">Create Program</button>
         </div>
+        <details class="ai-workout-panel" id="ai-workout-panel" data-ai-mode="program" hidden>
+          <summary>Draft Program with AI</summary>
+          <p>Preview the full schedule and every workout before approving.</p>
+          <div id="ai-program-options">
+            <label for="ai-program-weeks">Weeks</label>
+            <input id="ai-program-weeks" type="number" min="1" max="8" value="4">
+            <fieldset id="ai-program-days"><legend>Training days</legend>
+              <label><input type="checkbox" value="1" checked>Mon</label><label><input type="checkbox" value="2">Tue</label>
+              <label><input type="checkbox" value="3" checked>Wed</label><label><input type="checkbox" value="4">Thu</label>
+              <label><input type="checkbox" value="5" checked>Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="7">Sun</label>
+            </fieldset>
+            <small>Up to 8 weeks, 32 sessions, and 32 distinct workouts. Each scheduled session is generated separately; large programs can take several minutes.</small>
+          </div>
+          <label for="ai-workout-group">Training group</label>
+          <select id="ai-workout-group"><option value="">Choose a group</option></select>
+          <label for="ai-workout-prompt">Program or changes</label>
+          <textarea id="ai-workout-prompt" rows="3" placeholder="Build a four-week strength program for the 7pm group. Use dumbbells, with 45-minute sessions."></textarea>
+          <small>Use training requirements only. Don’t include names, health details, or private member records. Free-tier requests may be used by Google to improve its products.</small>
+          <div class="ai-workout-actions">
+            <button class="outline-btn" type="button" id="ai-workout-generate">Generate Draft</button>
+            <button class="primary-btn" type="button" id="ai-workout-use" hidden>Use Draft</button>
+            <button class="outline-btn" type="button" id="ai-workout-discard" hidden>Discard</button>
+            <button class="outline-btn" type="button" id="ai-workout-cancel" hidden>Stop</button>
+          </div>
+          <progress id="ai-program-progress" hidden aria-label="Program generation progress"></progress>
+          <p id="ai-workout-message" role="status" aria-live="polite"></p>
+          <div id="ai-workout-preview" hidden></div>
+        </details>
         <div class="program-admin-filter hidden" id="program-admin-filter-wrap">
           <label>Created By<select id="program-coach-filter"><option value="all">All coaches</option></select></label>
         </div>
@@ -157,6 +190,8 @@
   <script src="js/coach/workouts/history.js?v=programming-page-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/programs.js?v=linked-programs-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/programming-calendar.js?v=calendar-title-cards-2&amp;errors=visible-feedback-1&amp;sam-review=1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/programming-page.js?v=calendar-filters-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/ai-program-generation.js?v=1"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=session-generation-5"></script>
+  <script src="js/coach/workouts/programming-page.js?v=calendar-filters-1&amp;ai=page-split-4&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

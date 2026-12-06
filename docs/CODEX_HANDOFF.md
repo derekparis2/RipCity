@@ -427,3 +427,61 @@ require explicit coach review/save/assignment. See Packages 1C–1D in
   recognition and Supabase auth URL updates coordinated with any later rename.
 - Legal document wording and acceptance versions are unchanged in this visual
   branding pass; review those separately before broader platform onboarding.
+
+## AI workout draft preview — 2026-12-06
+
+- Active feature branch: `derek/AI-workout`, from synced V3 after domain release.
+- Workout Builder has an opt-in Draft with AI panel: group selection, generation,
+  revision, safe text preview, explicit Use Draft, then existing save/assignment.
+- `netlify/functions/ai-workout.mjs` verifies the caller via user JWT/RLS and
+  current facility access; only active facility-library template IDs are accepted.
+- Gemini is the trial provider; disabled by default. Staging environment variables
+  and tester profile allowlist must be configured before live generation.
+- Read `docs/AI_WORKOUT_SETUP.md` for configuration, limitations, and manual QA.
+- 39 local test files pass, including mocked endpoint and UI-flow checks. No real
+  provider request, staging deployment, or production activation has been done.
+- No migrations required. Sam's maxes package remains separate; AI does not
+  calculate maxes or percentage-based prescriptions. Program generation is later.
+
+
+### AI scope expanded before merge — 2026-12-06
+
+Derek requested full program drafts, proposed new library exercises, and long
+instructions before merging `derek/AI-workout`. Generation/revision remain
+read-only; the preview shows all weeks, workout prescriptions, and proposed
+new exercises. Explicit full-program approval uses `save_ai_program_draft` to
+save all new library entries/workouts/program items atomically without a launch.
+
+- New migration: `20261206120000_save_ai_program_drafts.sql` (not applied here).
+- New rollback check: `sql/diagnostics/test_ai_program_drafts.sql` (not run here).
+- Effective staff access is now explicitly checked through the existing
+  `get_current_facility_staff_access` RPC, so empty libraries can support new
+  proposed exercises without allowing expired support sessions.
+- 39 local test files pass, with expanded endpoint/UI checks for programs.
+- Derek reported the original single-workout staging test passed; this expanded
+  scope needs a new staging pass before production. Existing Netlify variables
+  and pilot allowlist are reused. Read `AI_WORKOUT_SETUP.md` for current limits.
+
+
+### AI entry points — 2026-12-06
+
+Program generation now lives only in Workout Planner → Programs → Draft Program
+with AI. Workout Builder retains Draft Workout with AI for one session. Both
+pages reuse `ai-draft.js`, with fixed page-specific draft modes. Program approval
+refreshes the Programs/workout library in place without using builder-only globals.
+No further migration is needed for this relocation.
+
+
+### AI large-program capacity — 2026-12-06
+
+Derek's detailed 4-week/16-session H2K prescription exceeded the original
+12-workout/120-exercise limits. Program drafts now use a resumable plan +
+per-session coordinator, with progress, cancellation, and 15-second request
+pacing. Caps: 32 distinct workouts, 32 schedule slots, 960 exercise rows, 8 weeks.
+No partial package can be approved; existing drafts/builders stay unchanged.
+
+- Apply forward migration `20261206140000_expand_ai_program_capacity.sql` after
+  the already-applied program-save migration; do not rerun/edit the old one.
+- Run the updated `sql/diagnostics/test_ai_program_drafts.sql` in staging: it now
+  includes 16 distinct sessions and more than the old 120 exercise rows.
+- 40 local test files pass. Expanded SQL/live-provider checks are still pending.

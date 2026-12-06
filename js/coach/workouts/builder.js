@@ -768,6 +768,11 @@ function addExerciseToBlock(blockCard, exercise = null, insertAfter = null) {
 }
 
 function setExerciseCardValues(card, exercise = {}) {
+  if (card.dataset) {
+    card.dataset.aiExerciseName = exercise.new_exercise?.name || '';
+    card.dataset.aiEquipment = exercise.new_exercise?.equipment || '';
+    card.dataset.aiCategory = exercise.new_exercise?.category || '';
+  }
   const template = exerciseTemplates.find(row => row.id === exercise.exercise_template_id);
   card.querySelector(".exercise-template-id").value = exercise.exercise_template_id || "";
   card.querySelector(".exercise-template-search").value = template?.name || "";
@@ -804,7 +809,7 @@ function loadWorkoutIntoBuilder(workout, options = {}) {
   if (!workout) return;
 
   const occurrenceEdit = Boolean(options.occurrenceEdit);
-  setFieldValue("workout-title", occurrenceEdit ? (workout.title || "Workout") : `${workout.title || "Workout"} Copy`);
+  setFieldValue("workout-title", (occurrenceEdit || options.aiDraft) ? (workout.title || "Workout") : `${workout.title || "Workout"} Copy`);
   setFieldValue("workout-focus", workout.focus || "");
   setFieldValue("workout-minutes", workout.estimated_minutes || "");
   setFieldValue("workout-description", workout.description || "");
@@ -851,7 +856,7 @@ function loadWorkoutIntoBuilder(workout, options = {}) {
     block: "start"
   });
 
-  showWorkoutMessage(occurrenceEdit
+  showWorkoutMessage(options.aiDraft ? "AI draft loaded. Review the workout and assignment before saving." : occurrenceEdit
     ? "Editing this calendar occurrence. Saving will not change the same workout on other dates."
     : "Workout loaded into builder. Save it to create a new assigned workout.");
   markWorkoutFormDirty();
@@ -873,6 +878,8 @@ function getBlockFormData() {
 
       return {
         name: exerciseName,
+        equipment: card.dataset?.aiExerciseName === exerciseName ? card.dataset.aiEquipment || null : null,
+        category: card.dataset?.aiExerciseName === exerciseName ? card.dataset.aiCategory || null : null,
         description: card.querySelector(".exercise-description").value.trim() || null,
         sets: card.querySelector(".exercise-sets").value
           ? Number(card.querySelector(".exercise-sets").value)
