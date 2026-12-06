@@ -79,3 +79,29 @@ Manual staging checks still needed after configuration:
 Sources: https://ai.google.dev/gemini-api/docs/pricing,
 https://ai.google.dev/gemini-api/docs/structured-output,
 https://docs.netlify.com/build/functions/api/
+
+
+## Restricted production pilot
+
+After a real staging generation, revision, import, and manual assignment check
+passes, merge through V3 to main. Keep AI disabled until the live Netlify site
+has its own settings. Do not copy staging Supabase settings or test profile IDs.
+
+Production Netlify Functions environment:
+
+- `GEMINI_API_KEY`: preferably a separate key named OneBetter Production Workout AI
+  under the same free-tier Google project; separate keys share its quota.
+- `GEMINI_MODEL=gemini-3.5-flash-lite` (the model selected for the trial).
+- `AI_SUPABASE_URL=https://fdzmfohcuratbuitkwoy.supabase.co`
+- `AI_SUPABASE_PUBLISHABLE_KEY`: production's publishable browser key.
+- `AI_WORKOUT_ALLOWED_PROFILE_IDS`: only the intended production coach/admin UUIDs.
+- `AI_WORKOUT_ENABLED=true` after the other settings are saved.
+
+Redeploy for changed function environment variables. A production coach must
+still have current approved facility staff access. Owner status alone is not
+a bypass; owners need the existing explicit facility Admin Mode.
+
+Use a generic test draft, revise it, and import without assigning first. Then
+let the coach review and explicitly assign an appropriate real session. If the
+pilot fails, set `AI_WORKOUT_ENABLED=false` and redeploy; the manual builder
+and saved workouts remain available. No database migration is required.

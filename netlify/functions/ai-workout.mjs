@@ -69,7 +69,7 @@ export function createHandler({ env = process.env, fetcher = fetch } = {}) {
       };
       const user = await read('/auth/v1/user');
       const allowed = (env.AI_WORKOUT_ALLOWED_PROFILE_IDS || '').split(',').map(id => id.trim());
-      if (!allowed.includes(user.id)) fail('AI drafts are currently limited to the selected staging testers.', 403);
+      if (!allowed.includes(user.id)) fail('AI drafts are currently limited to approved pilot accounts.', 403);
       const memberships = await read(`/rest/v1/facility_members?select=id&facility_id=eq.${body.facility_id}&profile_id=eq.${user.id}&status=eq.approved&role=in.(coach,admin)`);
       if (!memberships.length) fail('Current coach or admin access is required.', 403);
       const facility = await read('/rest/v1/rpc/get_facility_configuration', { method: 'POST', body: JSON.stringify({ p_facility_id: body.facility_id }) });

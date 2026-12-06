@@ -63,3 +63,9 @@ response = await handler(request({ draft })); assert.equal(response.status, 200,
 response = await createHandler({ env: { ...env, AI_WORKOUT_ENABLED: 'false' }, fetcher })(request()); assert.equal(response.status, 503);
 response = await createHandler({ env: { ...env, AI_WORKOUT_ALLOWED_PROFILE_IDS: '' }, fetcher })(request()); assert.equal(response.status, 403);
 console.log('AI draft authorization, isolation, validation, revision, and failure checks passed');
+
+const productionEnv = { ...env, AI_SUPABASE_URL: 'https://fdzmfohcuratbuitkwoy.supabase.co', AI_SUPABASE_PUBLISHABLE_KEY: 'production-public' };
+response = await createHandler({ env: productionEnv, fetcher })(request({}, undefined, 'onebetterperformance.com'));
+assert.equal(response.status, 200, 'explicitly configured and allowlisted production pilot works');
+response = await createHandler({ env: productionEnv, fetcher })(request());
+assert.equal(response.status, 503, 'production credentials cannot be used by a staging preview');
