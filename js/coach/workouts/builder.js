@@ -804,7 +804,7 @@ function loadWorkoutIntoBuilder(workout, options = {}) {
   if (!workout) return;
 
   const occurrenceEdit = Boolean(options.occurrenceEdit);
-  setFieldValue("workout-title", occurrenceEdit ? (workout.title || "Workout") : `${workout.title || "Workout"} Copy`);
+  setFieldValue("workout-title", (occurrenceEdit || options.aiDraft) ? (workout.title || "Workout") : `${workout.title || "Workout"} Copy`);
   setFieldValue("workout-focus", workout.focus || "");
   setFieldValue("workout-minutes", workout.estimated_minutes || "");
   setFieldValue("workout-description", workout.description || "");
@@ -851,7 +851,7 @@ function loadWorkoutIntoBuilder(workout, options = {}) {
     block: "start"
   });
 
-  showWorkoutMessage(occurrenceEdit
+  showWorkoutMessage(options.aiDraft ? "AI draft loaded. Review the workout and assignment before saving." : occurrenceEdit
     ? "Editing this calendar occurrence. Saving will not change the same workout on other dates."
     : "Workout loaded into builder. Save it to create a new assigned workout.");
   markWorkoutFormDirty();

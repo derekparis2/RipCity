@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/app-layout.css?v=consistent-spacing-4" />
   <script src="js/shared/feedback.js?v=visible-errors-1"></script>
   <link rel="stylesheet" href="css/feedback.css?v=visible-errors-1" />
+  <link rel="stylesheet" href="css/ai-workout.css?v=1">
 </head>
 
 <body class="auth-body">
@@ -55,6 +56,23 @@
         </div>
 
         <p id="coach-workouts-message" class="auth-message"></p>
+
+        <details class="ai-workout-panel" id="ai-workout-panel" hidden>
+          <summary>Draft with AI <small>Preview</small></summary>
+          <p>Describe a workout, review it, and request changes before using it.</p>
+          <label for="ai-workout-group">Training group</label>
+          <select id="ai-workout-group"><option value="">Choose a group</option></select>
+          <label for="ai-workout-prompt">Workout or changes</label>
+          <textarea id="ai-workout-prompt" maxlength="1500" rows="3" placeholder="Make an upper-body day for the 7pm group, 45 minutes, using dumbbells."></textarea>
+          <small>Use training requirements only. Don’t include names, health details, or private member records. Free-tier requests may be used by Google to improve its products.</small>
+          <div class="ai-workout-actions">
+            <button class="outline-btn" type="button" id="ai-workout-generate">Generate Draft</button>
+            <button class="primary-btn" type="button" id="ai-workout-use" hidden>Use Draft</button>
+            <button class="outline-btn" type="button" id="ai-workout-discard" hidden>Discard</button>
+          </div>
+          <p id="ai-workout-message" role="status" aria-live="polite"></p>
+          <div id="ai-workout-preview" hidden></div>
+        </details>
 
         <form id="workout-form" class="profile-form">
           <section class="workout-builder-step" id="workout-details-step" aria-labelledby="workout-details-heading">
@@ -224,9 +242,10 @@
   <script src="js/coach/workouts/core.js?errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/data.js?errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/exercise-library.js?errors=visible-feedback-1"></script>
-  <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;ai=drafts-1&amp;errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/assignments.js?v=workflow-hotfix-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/history.js?v=workflow-hotfix-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=1"></script>
+  <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;ai=drafts-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

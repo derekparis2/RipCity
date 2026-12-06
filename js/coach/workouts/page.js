@@ -431,6 +431,7 @@ async function initCoachWorkoutsPage() {
       }
     }
 
+    window.initializeAIWorkoutDraft?.();
     markWorkoutFormClean();
     showWorkoutMessage("");
   } catch (error) {

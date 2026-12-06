@@ -427,3 +427,18 @@ require explicit coach review/save/assignment. See Packages 1C–1D in
   recognition and Supabase auth URL updates coordinated with any later rename.
 - Legal document wording and acceptance versions are unchanged in this visual
   branding pass; review those separately before broader platform onboarding.
+
+## AI workout draft preview — 2026-12-06
+
+- Active feature branch: `derek/AI-workout`, from synced V3 after domain release.
+- Workout Builder has an opt-in Draft with AI panel: group selection, generation,
+  revision, safe text preview, explicit Use Draft, then existing save/assignment.
+- `netlify/functions/ai-workout.mjs` verifies the caller via user JWT/RLS and
+  current facility access; only active facility-library template IDs are accepted.
+- Gemini is the trial provider; disabled by default. Staging environment variables
+  and tester profile allowlist must be configured before live generation.
+- Read `docs/AI_WORKOUT_SETUP.md` for configuration, limitations, and manual QA.
+- 39 local test files pass, including mocked endpoint and UI-flow checks. No real
+  provider request, staging deployment, or production activation has been done.
+- No migrations required. Sam's maxes package remains separate; AI does not
+  calculate maxes or percentage-based prescriptions. Program generation is later.
