@@ -38,14 +38,14 @@ assert.match(dashboard, /id="coach-attention-group-filter"/, "needs-attention fo
 assert.doesNotMatch(dashboard, /two missed assigned-workout days/, "needs-attention uses the shared habit rule for both member programs");
 assert.doesNotMatch(dashboardScript, /calculateWorkoutAttention\(/, "athletes are no longer added to needs-attention for missed workout entry");
 assert.match(dashboardScript, /row\.groupIds\.includes\(groupId\)/, "needs-attention rows can be narrowed to a training group");
-assert.match(roster, /data-copy-signup-link="athlete"/, "roster offers the athlete signup link");
-assert.match(roster, /data-copy-signup-link="h2k"/, "roster offers the H2K signup link");
-assert.doesNotMatch(roster, /data-copy-signup-link="general"/, "roster does not offer the unused general signup link");
+assert.match(roster, /id="roster-registration-links"/, "roster provides a container for configured program signup links");
+const rosterScript = await readFile("js/coach/coach-roster.js", "utf8");
+assert.match(rosterScript, /Object\.values\(programs\)\.filter\(program=>program\.enabled !== false\)/, "signup links follow enabled facility programs");
 assert.match(roster, /id="create-group-form"/, "group creation remains directly available on the roster");
 assert.doesNotMatch(leaderboardStyles, /h2k-header-actions a:not\(:first-child\)/, "mobile leaderboard navigation does not hide coach links");
 assert.match(profile, /<details class="panel profile-edit-panel" open>/, "member profile editor is open by default");
 assert.match(profile, /data-coach-nav="profile"/, "coach profile uses shared coach navigation");
-assert.match(profile, /js\/member\/profile\.js\?v=coach-profile-1/, "profile editor supports coach accounts");
+assert.match(profile, /js\/member\/profile\.js\?v=coach-profile-2/, "profile editor supports coach accounts");
 const profileScript = await readFile("js/member/profile.js", "utf8");
 assert.match(profileScript, /if \(!profileAccess\.isCoach\)/, "coach profiles save without requiring a member profile");
 const coachMemberDetail = await readFile("js/coach/coach-member-detail.js", "utf8");

@@ -31,6 +31,7 @@ function setMemberText(id, value) {
 const MEMBER_WORKOUT_ASSIGNMENT_SELECT = `
   id,
   assigned_date,
+  calendar_removed_at,
   assigned_by,
   target_type,
   target_facility_id,
@@ -155,7 +156,8 @@ function isTodayDate(dateKey) {
 
 // Shows messages on the H2K page.
 function showH2KMessage(message, isError = false) {
-  const element = document.getElementById("h2k-message");
+  const element = document.getElementById("h2k-message") || document.getElementById("member-page-message");
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "member-page" }); return; }
   if (!element) return;
 
   element.textContent = message;
@@ -190,6 +192,7 @@ async function loadHabits(facilityId) {
 
 function showMemberGoalsMessage(message, isError = false) {
   const element = document.getElementById("member-goals-message");
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "member-goals-message" }); return; }
   if (!element) return;
 
   element.textContent = message;
@@ -342,7 +345,7 @@ function renderGoalChart(goal) {
   }).join("");
 
   return `
-    <div class="goal-chart-wrap">
+    <div class="goal-chart-wrap ${points.length === 1 ? "is-single-point" : ""}">
       ${targetValue === null ? "" : `<div class="goal-chart-summary"><span>Latest ${latestValue}${goal.unit ? ` ${window.RipCityUI.text(goal.unit)}` : ""}</span><span>Target ${targetValue}${goal.unit ? ` ${window.RipCityUI.text(goal.unit)}` : ""}</span></div>`}
       <svg viewBox="0 0 ${width} ${height}" class="goal-chart" role="img" aria-label="Goal progress chart">
         ${yAxis}
@@ -446,6 +449,14 @@ function renderMemberGoalCard(goal) {
               ${renderGoalChart(goal)}
             </div>
           </div>
+          ${isCompleted ? "" : `<section class="goal-checkin-form" aria-label="Add a goal check-in">
+            <h5>Check In</h5>
+            <div class="goal-checkin-inline">
+              <label>Date<input type="date" data-goal-checkin-date="${window.RipCityUI.attr(goal.id)}" value="${getTodayString()}" /></label>
+              <label>Value${goal.unit ? ` (${window.RipCityUI.text(goal.unit)})` : ""}<input type="number" step="any" data-goal-checkin-value="${window.RipCityUI.attr(goal.id)}" placeholder="Enter value" /></label>
+              <button class="primary-btn small-btn" type="button" data-save-goal-checkin="${window.RipCityUI.attr(goal.id)}">Save Check-in</button>
+            </div>
+          </section>`}
           <div class="member-goal-actions">
             <label>
               Status
@@ -453,14 +464,6 @@ function renderMemberGoalCard(goal) {
                 ${["active", "paused", "completed"].map(status => `<option value="${status}" ${goal.status === status ? "selected" : ""}>${status[0].toUpperCase() + status.slice(1)}</option>`).join("")}
               </select>
             </label>
-            ${isCompleted ? "" : `<details class="goal-checkin-form">
-              <summary>Check in</summary>
-              <div class="goal-checkin-inline">
-                <input type="date" data-goal-checkin-date="${window.RipCityUI.attr(goal.id)}" value="${getTodayString()}" />
-                <input type="number" step="any" data-goal-checkin-value="${window.RipCityUI.attr(goal.id)}" placeholder="${window.RipCityUI.attr(goal.unit || "value")}" />
-                <button class="primary-btn small-btn" type="button" data-save-goal-checkin="${window.RipCityUI.attr(goal.id)}">Add</button>
-              </div>
-            </details>`}
             ${isOwnGoal ? `<button class="outline-btn" type="button" data-edit-member-goal="${window.RipCityUI.attr(goal.id)}">Edit</button>` : ""}
             ${isOwnGoal ? `<button class="outline-btn danger-outline-btn" type="button" data-delete-member-goal="${window.RipCityUI.attr(goal.id)}">Delete</button>` : ""}
           </div>
@@ -584,6 +587,15 @@ async function deleteMemberGoal(goalId) {
   }
 }
 
+function revealExistingGoalCheckin(goalId, recordedDate) {
+  const existing = (goalCheckinsByGoalId[goalId] || []).find(entry => entry.recorded_date === recordedDate);
+  if (!existing) return;
+  const input = document.querySelector(`[data-edit-goal-checkin-value="${existing.id}"]`);
+  const history = input?.closest("details");
+  if (history) history.open = true;
+  input?.focus();
+}
+
 async function saveGoalCheckin(goalId) {
   const dateInput = document.querySelector(`[data-goal-checkin-date="${goalId}"]`);
   const valueInput = document.querySelector(`[data-goal-checkin-value="${goalId}"]`);
@@ -611,7 +623,10 @@ async function saveGoalCheckin(goalId) {
     await loadMemberGoals();
   } catch (error) {
     console.error(error);
-    showMemberGoalsMessage(error.message || "Could not save goal check-in.", true);
+    if (error.code === "23505") revealExistingGoalCheckin(goalId, recordedDate);
+    showMemberGoalsMessage(error.code === "23505"
+      ? "A check-in already exists for this goal on that date. Open Check-in history to edit the existing entry."
+      : error.message || "Could not save goal check-in.", true);
   }
 }
 
@@ -636,7 +651,9 @@ async function updateGoalCheckin(checkinId) {
     await loadMemberGoals();
   } catch (error) {
     console.error(error);
-    showMemberGoalsMessage(error.message || "Could not update goal check-in.", true);
+    showMemberGoalsMessage(error.code === "23505"
+      ? "A check-in already exists for this goal on that date. Choose another date or edit that entry in Check-in history."
+      : error.message || "Could not update goal check-in.", true);
   }
 }
 
@@ -696,11 +713,16 @@ function isHabitCompleteForSelectedDate(habitId) {
 }
 
 function getMemberTypeLabel(profileTypeValue = currentMemberProfile?.member_type) {
+  if(currentAccess?.membership?.program_key) return window.RipCityAccess.getProgramLabel(currentAccess.facilityConfig,currentAccess.membership.program_key);
   const profileType = String(profileTypeValue || "").toLowerCase();
   const role = String(currentAccess?.membership?.role || "").toLowerCase();
 
-  if (profileType === "h2k" || role === "h2k_member") return "H2K Member";
-  if (profileType === "athlete" || role === "athlete") return "Athlete";
+  if (profileType === "h2k" || role === "h2k_member") {
+    return window.RipCityAccess.getProgramLabel(currentAccess?.facilityConfig, "h2k");
+  }
+  if (profileType === "athlete" || role === "athlete") {
+    return window.RipCityAccess.getProgramLabel(currentAccess?.facilityConfig, "athlete");
+  }
 
   return "Member";
 }
@@ -989,6 +1011,7 @@ async function updateScores() {
 
 // Reloads selected-date logs, re-renders cards, and updates scores.
 async function refreshH2KDashboard() {
+  if (!window.RipCityAccess.isModuleEnabled(currentAccess?.facilityConfig, "habits")) return;
   // Habits and status are refreshed together so the dashboard state matches
   // the checkmark cards below.
   todayLogs = await loadHabitLogsForDate(currentMemberProfile.id, selectedHabitDate);
@@ -999,6 +1022,7 @@ async function refreshH2KDashboard() {
 
 function showMemberWeeklyHistoryMessage(message, isError = false) {
   const element = document.getElementById("member-weekly-history-message");
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "member-weekly-history-message" }); return; }
   if (!element) return;
 
   element.textContent = message;
@@ -1007,7 +1031,7 @@ function showMemberWeeklyHistoryMessage(message, isError = false) {
 
 async function loadMemberWeeklyHistory() {
   const list = document.getElementById("member-weekly-history-list");
-  if (!list || !currentMemberProfile) return;
+  if (!list || !currentMemberProfile || !window.RipCityAccess.isModuleEnabled(currentAccess?.facilityConfig, "habits")) return;
 
   showMemberWeeklyHistoryMessage("Loading member history...");
 
@@ -1160,6 +1184,7 @@ function applyMemberModuleVisibility() {
 
 function showTodayWorkoutMessage(message, isError = false) {
   const element = document.getElementById("today-workout-message");
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "today-workout-message" }); return; }
   if (!element) return;
 
   element.textContent = message;
@@ -1231,7 +1256,7 @@ function renderTodayWorkouts(assignments) {
   if (!assignments.length) {
     container.innerHTML = `
       <div class="empty-state">
-        No workout assigned for today.
+        <p>No workout assigned for today.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">View Training Calendar</a>
       </div>
     `;
     return;
@@ -1268,7 +1293,7 @@ function renderTodayWorkouts(assignments) {
               <span>${window.RipCityUI.text(assignment.assigned_date)}</span>
             </div>
 
-            <a class="primary-link workout-open-link" href="workout-session.html?assignment=${window.RipCityUI.attr(assignment.id)}">
+            <a class="primary-link workout-open-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl(`workout-session.html?assignment=${encodeURIComponent(assignment.id)}`))}">
               Open Workout
             </a>
           </div>
@@ -1320,6 +1345,7 @@ function renderTodayWorkouts(assignments) {
 
 function showWorkoutHistoryMessage(message, isError = false) {
   const element = document.getElementById("workout-history-message");
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "workout-history-message" }); return; }
   if (!element) return;
 
   element.textContent = message;
@@ -1332,7 +1358,7 @@ async function loadWorkoutHistory() {
   const stats = document.getElementById("member-stats-section");
   const weeklyHistory = document.getElementById("member-weekly-history-list");
 
-  if ((!list && !calendar && !stats && !weeklyHistory) || !currentMemberProfile) return;
+  if ((!list && !calendar && !stats && !weeklyHistory && !document.getElementById("removed-program-history")) || !currentMemberProfile) return;
 
   showWorkoutHistoryMessage("Loading assigned workouts...");
 
@@ -1345,13 +1371,13 @@ async function loadWorkoutHistory() {
       groupIds: currentMemberGroupIds
     });
 
-    const { data, error } = await db
+    const data = await window.RipCityWorkoutData.loadAllRows(() => db
       .from("workout_assignments")
-      .select(MEMBER_WORKOUT_ASSIGNMENT_SELECT)
+      .select(MEMBER_WORKOUT_ASSIGNMENT_SELECT.replace("workout:workouts (", "workout:workouts!inner ("))
+      .eq("workout.facility_id", facilityId)
       .or(targetFilters)
-      .order("assigned_date", { ascending: false });
-
-    if (error) throw error;
+      .order("assigned_date", { ascending: false })
+      .order("id", { ascending: false }));
 
     const visibleAssignments = (data || []).filter(assignment => {
       return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
@@ -1371,20 +1397,34 @@ async function loadWorkoutHistory() {
       assignments.map(assignment => assignment.id),
       currentMemberProfile.id
     );
-    workoutCalendarAssignments = assignments;
+    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at);
     workoutCalendarLogs = logs;
+    const removedHistory = document.getElementById("removed-program-history");
+    if (removedHistory) {
+      const removed = assignments.filter(assignment => assignment.calendar_removed_at && logs.some(log => log.workout_assignment_id === assignment.id));
+      removedHistory.innerHTML = removed.length ? removed.map(renderWorkoutCalendarRow).join("") : '<p>No removed program workouts with saved results.</p>';
+    }
 
     if (!selectedWorkoutDate) {
       selectedWorkoutDate = today;
     }
 
+    const todayList = document.getElementById("dashboard-today-workouts");
+    if (todayList) {
+      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && assignment.assigned_date === today);
+      todayList.innerHTML = todaysAssignments.length
+        ? todaysAssignments.map(renderWorkoutCalendarRow).join("")
+        : '<p>No workouts assigned for today.</p>';
+    }
     renderTrainingCalendar();
-    updateTrainingCalendarDefaultOpen(assignments, today);
+    updateTrainingCalendarDefaultOpen(workoutCalendarAssignments, today);
     showWorkoutHistoryMessage("");
   } catch (error) {
     console.error(error);
     showWorkoutHistoryMessage(error.message || "Could not load assigned workouts.", true);
     if (calendar) calendar.innerHTML = `<div class="empty-state">Could not load assigned workouts.</div>`;
+    const todayList = document.getElementById("dashboard-today-workouts");
+    if (todayList) todayList.textContent = "Could not load today’s workouts. Reload the page to try again.";
     if (list) list.innerHTML = `<div class="empty-state">Could not load schedule details.</div>`;
   }
 }
@@ -1519,7 +1559,7 @@ function renderWorkoutCalendarRow(assignment) {
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = isFuture ? "Preview" : isToday ? "Open Workout" : "Review";
+  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Continue Workout" : "Open Workout";
 
   return `
     <article class="workout-history-card compact-workout-row">
@@ -1527,11 +1567,11 @@ function renderWorkoutCalendarRow(assignment) {
         <div>
           <p class="eyebrow">${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(assignment.assigned_date))}</p>
           <h4>${window.RipCityUI.text(workout?.title, "Untitled Workout")}</h4>
-          <p>${window.RipCityUI.text(status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
+          <p>${window.RipCityUI.text(assignment.calendar_removed_at ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
           <small>Assigned by ${window.RipCityUI.text(window.RipCityWorkoutData.getAssignmentAssignerName(assignment))}</small>
         </div>
 
-        <a class="outline-link workout-open-link" href="workout-session.html?assignment=${window.RipCityUI.attr(assignment.id)}">
+        <a class="outline-link workout-open-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl(`workout-session.html?assignment=${encodeURIComponent(assignment.id)}`))}">
           ${window.RipCityUI.text(actionLabel)}
         </a>
       </div>
@@ -1540,9 +1580,9 @@ function renderWorkoutCalendarRow(assignment) {
 }
 
 function getWorkoutCalendarStatus(summary, isFuture, isToday) {
-  if (isFuture) return "Scheduled";
   if (summary.isComplete) return "Complete";
-  if (summary.completedSets > 0) return "In Progress";
+  if (summary.completedSets > 0 || summary.hasActivity) return "In Progress";
+  if (isFuture) return "Scheduled";
   if (isToday) return "Ready";
   return "Not Started";
 }
@@ -1634,6 +1674,7 @@ function formatInputType(inputType) {
 // Shared startup for the member dashboard and its dedicated feature pages.
 async function initMemberPage() {
   const page = document.body.dataset.memberPage || "dashboard";
+  document.documentElement.dataset.memberState = "loading";
   showH2KMessage("Loading member page...");
 
   try {
@@ -1642,6 +1683,8 @@ async function initMemberPage() {
     if (!currentAccess) return;
 
     selectedHabitDate = getTodayString();
+    selectedWorkoutDate = selectedHabitDate;
+    workoutCalendarMonth = getMonthStart(parseAssignmentDate(selectedWorkoutDate));
     setMemberTypeText(getMemberTypeLabel());
     currentMemberProfile = await getMemberProfile(currentAccess.membership.id);
     updateMemberShell();
@@ -1649,15 +1692,17 @@ async function initMemberPage() {
     currentMemberGroupIds = await getCurrentMemberGroupIds(currentMemberProfile.id);
     applyMemberModuleVisibility();
 
-    const needsHabits = ["dashboard", "habits", "history"].includes(page);
-    const needsWorkoutHistory = ["dashboard", "training", "history"].includes(page);
+    const habitsEnabled = window.RipCityAccess.isModuleEnabled(currentAccess.facilityConfig, "habits");
+    const needsHabits = habitsEnabled && ["dashboard", "habits", "history"].includes(page);
+    const needsWorkoutHistory = ["dashboard", "training", "history"].includes(page)
+      && window.RipCityAccess.isModuleEnabled(currentAccess.facilityConfig, "workouts");
 
     if (needsHabits) {
       sharedHabits = await loadHabits(currentAccess.membership.facility_id);
     }
 
     if (needsWorkoutHistory) await loadWorkoutHistory();
-    if (["habits", "history"].includes(page)) await loadMemberWeeklyHistory();
+    if (habitsEnabled && ["habits", "history"].includes(page)) await loadMemberWeeklyHistory();
     if (page === "goals") await loadMemberGoals();
     if (page === "leaderboards") {
       await window.RipCityMemberLeaderboards.initialize({
@@ -1667,12 +1712,19 @@ async function initMemberPage() {
       });
     }
 
-    if (["dashboard", "habits"].includes(page)) {
+    if (habitsEnabled && ["dashboard", "habits"].includes(page)) {
       await refreshH2KDashboard();
     }
 
+    document.documentElement.dataset.memberState = "ready";
     showH2KMessage("");
   } catch (error) {
+    document.documentElement.dataset.memberState = "error";
+    const loadingMessage = document.querySelector(".member-loading-message");
+    if (loadingMessage) {
+      loadingMessage.setAttribute("role", "alert");
+      loadingMessage.textContent = `${error.message || "Could not load this page."} Reload to try again.`;
+    }
     console.error(error);
     showH2KMessage(error.message || "Could not load this member page.", true);
   }
@@ -1680,11 +1732,12 @@ async function initMemberPage() {
 
 // Logs out the current user.
 async function logoutH2K() {
-  await db.auth.signOut();
+  if (!await window.AppFeedback.signOut()) return;
   window.location.href = "login.html";
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("h2k-logout-btn")?.addEventListener("click", logoutH2K);
   setupFeedbackLink();
   setupHabitDateControls();
   document.getElementById("member-goal-form")?.addEventListener("submit", saveMemberGoal);
@@ -1698,5 +1751,4 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("member-history-next-week")
     ?.addEventListener("click", () => changeMemberHistoryWeek("next"));
-  document.getElementById("h2k-logout-btn")?.addEventListener("click", logoutH2K);
 });

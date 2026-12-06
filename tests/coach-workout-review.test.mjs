@@ -66,6 +66,7 @@ assert.equal(rows[0].assignments.length, 2, "the grouped card retains both assig
 assert.equal(rows[0].assignedMembers.length, 1, "overlapping assignment targets show a member once");
 assert.equal(rows[0].assignedMembers[0].logs.length, 2, "logs from grouped assignments stay available");
 assert.equal(rows[0].assignedMembers[0].summary.isComplete, true, "grouped logs produce the combined completion summary");
+assert.equal(rows[0].activeMembers, 0, "completed members are excluded from the in-progress count");
 assert.equal(rows[0].groupSummaries.length, 1, "facility assignments can be compared by facility group");
 assert.equal(rows[0].groupSummaries[0].completionPercent, 100, "group rankings use member completion percentage");
 
