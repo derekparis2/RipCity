@@ -33,12 +33,12 @@ normal manual builder remains usable. Environment mismatches fail closed.
 ## Coach flow
 
 Open Workout Builder → Draft Workout with AI. For a full program, use
-Workout Planner → Programs → Draft Program with AI. Select a group (or mention its exact name
-in the prompt), describe the workout, and Generate Draft. Review the returned
+Workout Planner → Programs → Draft Program with AI. Describe the workout and Generate Draft. Choose recipients only after creation,
+using the normal workout assignment or program launch controls. Review the returned
 blocks, then type another instruction and Revise Draft. “That's good” directs
 the coach to the explicit Use Draft action without another AI request.
 
-Use Draft loads a new workout into the existing builder and selects the group.
+Use Draft loads a new workout into the existing builder without selecting recipients.
 It asks before replacing unsaved builder changes. Review the dates, recipients,
 and prescription, then use the existing Save Draft or Create & Assign action.
 Generation and revision never write database records. Single-workout import
@@ -73,7 +73,7 @@ not available while editing a program slot or calendar occurrence.
   cannot be approved. Closing/reloading the tab discards unsaved progress.
 - Netlify endpoint rate rule: 5 requests/minute/IP. This is an abuse control,
   not a durable per-user daily budget. Initial access requires a server allowlist.
-- Provider quota/rate errors stop generation; there is no paid fallback/retry.
+- Provider quota/rate errors stop generation; there is no paid fallback.
   Free allowance depends on the Google project configuration, not this code.
 
 ## Verification before release
@@ -86,7 +86,7 @@ expanded program/new-exercise flow still requires fresh staging testing.
 Manual staging checks still needed after configuration:
 - Coach generates an upper-body workout and revises an exercise.
 - All generated exercises exist in the selected facility's library.
-- Use Draft selects the correct group; dates still require coach review.
+- Use Draft leaves recipients unselected; dates still require coach review.
 - Decline replacement of a dirty builder; existing work remains.
 - Generate failure preserves the previous draft and any builder edits.
 - Empty library supports explicitly proposed exercises; disabled workouts, member accounts, and expired Admin Mode deny generation.
@@ -157,3 +157,33 @@ No provider quotas were increased and no paid fallback was added. If Google
 returns a daily quota error, completed sessions remain in the tab; resume when
 the allowance is available. A program takes multiple requests (one plan plus
 one per workout), so it uses more of the free allowance than one workout.
+
+
+## Unassigned drafts and exercise-reference hotfix
+
+Branch: `codex/ai-exercise-reference-fix`, based on production main. The shared AI
+forms no longer select a group. Drafts remain scoped to the coach's facility;
+workout assignment and program launch select recipients afterward.
+
+Apply `20261206160000_allow_unassigned_ai_program_drafts.sql` in staging before
+approving a program with the new UI, then rerun the updated rollback diagnostic.
+This migration preserves atomic saving and retry receipts while allowing a null
+group. Old clients supplying a group still receive the same scope/module checks.
+
+Gemini now receives short library references, translated to verified local UUIDs
+before preview/save. If both exercise-source fields appear, a valid local
+template wins; unknown/foreign references remain rejected.
+
+
+## Automatic recovery
+
+Both workout and program generation retry temporary network/timeout errors,
+provider overload/server failures, and incomplete/malformed generated output.
+There are at most two automatic retries for a step, after 15 and 30 seconds,
+and six automatic retries total per program run. Progress names the retry and
+wait time. Stop cancels the wait/request, keeping completed sessions in the tab.
+
+Quota/rate exhaustion, authentication/permission/configuration errors, and
+provider refusals do not automatically retry. If temporary recovery is exhausted,
+the existing Resume Program action remains available. Saving/assignment/launch
+actions are not automatically retried by this generation helper.

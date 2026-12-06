@@ -8,11 +8,27 @@
       signal?.addEventListener('abort', abort, { once: true });
     });
   }
-  function createJob({ prompt, options, facilityId, groupId, previous = null }) {
-    return { prompt, options, facilityId, groupId, previous, plan: null, sessions: [], lastRequestAt: null };
+  async function retry(operation, { signal, pause = wait, onRetry = () => {}, budget = { remaining: 2 } } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      signal?.throwIfAborted();
+      try { return await operation(); }
+      catch (error) {
+        if (signal?.aborted || error.name === 'AbortError') throw error;
+        const temporary = error.retryable === true || error.name === 'TimeoutError' || (error.name === 'TypeError' && error.retryable !== false);
+        if (!temporary || attempt >= 2 || budget.remaining <= 0) throw error;
+        budget.remaining--;
+        const delayMs = 15000 * (2 ** attempt);
+        onRetry({ attempt: attempt + 1, maxRetries: 2, delayMs, error });
+        await pause(delayMs, signal);
+      }
+    }
+  }
+  function createJob({ prompt, options, facilityId, previous = null }) {
+    return { prompt, options, facilityId, previous, plan: null, sessions: [], lastRequestAt: null };
   }
   async function run(job, { request, onProgress = () => {}, signal, pause = wait, now = Date.now }) {
-    const call = async body => {
+    const budget = { remaining: 6 };
+    const call = (body, verify) => retry(async () => {
       signal?.throwIfAborted();
       const remaining = job.lastRequestAt === null ? 0 : 15000 - (now() - job.lastRequestAt);
       if (remaining > 0) {
@@ -21,12 +37,17 @@
       }
       signal?.throwIfAborted();
       job.lastRequestAt = now();
-      return request({ facility_id: job.facilityId, group_id: job.groupId, mode: 'program', options: job.options, prompt: job.prompt, ...body }, signal);
-    };
+      const response = await request({ facility_id: job.facilityId, mode: 'program', options: job.options, prompt: job.prompt, ...body }, signal);
+      signal?.throwIfAborted();
+      verify(response);
+      return response;
+    }, { signal, pause, budget, onRetry: info => onProgress({ completed: job.sessions.length,
+      total: job.plan?.sessions.length || job.options.weeks * job.options.days.length, retrying: true, ...info }) });
     if (!job.plan) {
       onProgress({ completed: 0, total: job.options.weeks * job.options.days.length, planning: true });
-      const response = await call({ stage: 'plan', draft: job.previous });
-      if (!response.plan?.sessions?.length) throw new Error('The program plan was incomplete. Try again.');
+      const response = await call({ stage: 'plan', draft: job.previous }, response => {
+        if (!response.plan?.sessions?.length) throw Object.assign(new Error('The program plan was incomplete. Try again.'), { retryable: true });
+      });
       job.plan = response.plan;
     }
     while (job.sessions.length < job.plan.sessions.length) {
@@ -35,17 +56,18 @@
       onProgress({ completed: index, total: job.plan.sessions.length, slot });
       const oldSlot = job.previous?.schedule.find(s => s.week_number === slot.week_number && s.day_of_week === slot.day_of_week);
       const response = await call({ stage: 'session', plan: job.plan, session_index: index,
-        draft: oldSlot ? job.previous.workouts[oldSlot.workout_index] : null });
-      if (!response.workout || !response.draft || response.session_index !== index) throw new Error('The AI returned the wrong session. Resume to retry it.');
+        draft: oldSlot ? job.previous.workouts[oldSlot.workout_index] : null }, response => {
+        if (!response.workout || !response.draft || response.session_index !== index) throw Object.assign(new Error('The AI returned the wrong session. Resume to retry it.'), { retryable: true });
+      });
       job.sessions.push({ workout: response.workout, draft: response.draft });
       onProgress({ completed: job.sessions.length, total: job.plan.sessions.length, slot });
     }
     const schedule = job.plan.sessions.map((slot, workout_index) => ({ week_number: slot.week_number, day_of_week: slot.day_of_week, workout_index }));
     const common = { name: job.plan.name, description: job.plan.description, duration_weeks: job.options.weeks,
       days: [...job.options.days].sort((a,b) => a-b), schedule };
-    return { mode: 'program', group_id: job.groupId,
+    return { mode: 'program',
       draft: { ...common, workouts: job.sessions.map(s => s.draft) },
       program: { ...common, workouts: job.sessions.map(s => s.workout) } };
   }
-  root.RipCityAIProgramGeneration = { createJob, run };
+  root.RipCityAIProgramGeneration = { createJob, run, retry };
 })(typeof window === 'undefined' ? globalThis : window);

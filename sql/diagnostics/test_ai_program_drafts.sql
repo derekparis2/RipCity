@@ -1,4 +1,4 @@
--- STAGING ONLY, after 20261206120000 and 20261206140000.
+-- STAGING ONLY, after 20261206120000, 20261206140000, and 20261206160000.
 -- Fake fixtures only; all created programs, workouts, and exercises roll back.
 begin;
 do $$
@@ -68,6 +68,13 @@ begin
   if (select count(*) from public.workout_program_items wi where wi.program_id=saved_program)<>16 then raise exception '16 distinct sessions did not save'; end if;
   if (select count(distinct source_workout_id) from public.workout_program_items wi where wi.program_id=saved_program)<>16 then raise exception 'Sessions were collapsed into reused workouts'; end if;
   if (select count(*) from public.exercise_templates)<>before_templates+1 then raise exception 'Shared new exercise was duplicated'; end if;
+  -- Reusable programs no longer require a group; launch still chooses recipients.
+  import_key := gen_random_uuid();
+  saved_program := public.save_ai_program_draft(facility,null,import_key,draft);
+  retried_id := public.save_ai_program_draft(facility,null,import_key,draft);
+  if saved_program<>retried_id then raise exception 'Unassigned approval retry duplicated the program'; end if;
+  if exists(select 1 from public.workout_program_launches wl where wl.program_id=saved_program) then raise exception 'Unassigned approval created a launch'; end if;
+
 
 end;
 $$;

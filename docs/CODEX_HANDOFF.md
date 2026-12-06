@@ -485,3 +485,27 @@ No partial package can be approved; existing drafts/builders stay unchanged.
 - Run the updated `sql/diagnostics/test_ai_program_drafts.sql` in staging: it now
   includes 16 distinct sessions and more than the old 120 exercise rows.
 - 40 local test files pass. Expanded SQL/live-provider checks are still pending.
+
+
+### AI post-release hotfix — 2026-12-06
+
+`codex/ai-exercise-reference-fix` branches from latest `origin/main`; the original
+AI branch has already merged. It addresses generated library reference failures
+(short aliases resolve to local UUIDs; verified local templates win mixed
+existing/new fields). Unknown/foreign IDs remain rejected.
+
+Derek also requested removing group selection from both AI forms. Generation
+and program approval are facility-scoped and unassigned; recipients are chosen
+through existing assignment/launch actions afterward. Apply new forward migration
+`20261206160000_allow_unassigned_ai_program_drafts.sql` before using the new
+program approval UI. Rerun `sql/diagnostics/test_ai_program_drafts.sql`, which
+now covers null-group saves and idempotent retries. SQL was not executed here.
+All 40 local test files pass.
+
+
+Automatic recovery was added to the same hotfix: two retries per temporary
+generation failure (15s/30s), maximum six per program run. Quotas, permissions,
+configuration errors, and provider refusals stay paused; Stop interrupts waits.
+All 40 local test files pass, including provider error classification and retry
+limits. This retry change needs no additional migration beyond the previously
+listed unassigned-program migration.

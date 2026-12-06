@@ -41,3 +41,39 @@ const controller = new AbortController(); controller.abort();
 await assert.rejects(() => run(stopped, { ...options, signal: controller.signal }), { name: 'AbortError' });
 assert.equal(stopped.sessions.length, 0);
 console.log('16-session sequencing, pacing, failure/resume, complete preview, and cancellation checks passed');
+
+const { retry } = window.RipCityAIProgramGeneration;
+let attempts = 0;
+const backoffs = [];
+const recovered = await retry(async () => {
+  attempts++;
+  if (attempts < 3) throw Object.assign(new Error('Model overloaded'), { retryable: true });
+  return 'draft';
+}, { pause: async ms => backoffs.push(ms) });
+assert.equal(recovered, 'draft'); assert.equal(attempts, 3);
+assert.deepEqual(backoffs, [15000, 30000]);
+for (const reason of ['Quota exhausted','Permission denied','Configuration missing']) {
+  let permanentCalls = 0;
+  await assert.rejects(() => retry(async () => { permanentCalls++; throw Object.assign(new Error(reason), { retryable: false }); }, { pause: async () => { throw new Error('Should not wait'); } }), new RegExp(reason));
+  assert.equal(permanentCalls, 1);
+}
+let limitedCalls = 0;
+await assert.rejects(() => retry(async () => { limitedCalls++; throw Object.assign(new Error('Still unavailable'), { retryable: true }); }, { pause: async () => {} }), /Still unavailable/);
+assert.equal(limitedCalls, 3, 'automatic retry is bounded to two extra attempts');
+const backoffController = new AbortController();
+let stoppedCalls = 0;
+await assert.rejects(() => retry(async () => { stoppedCalls++; throw Object.assign(new Error('Temporary'), { retryable: true }); }, {
+  signal: backoffController.signal, pause: async () => { backoffController.abort(); },
+}), { name: 'AbortError' });
+assert.equal(stoppedCalls, 1, 'Stop cancels automatic backoff');
+const transientJob = createJob({ prompt: 'Program', options: { weeks: 1, days: [1] }, facilityId: 'facility' });
+let sessionTries = 0;
+const autoProgram = await run(transientJob, { now: () => 100000, pause: async () => {}, request: async body => {
+  if (body.stage === 'plan') return { plan: { name: 'Program', description: '', sessions: [slots[0]] } };
+  sessionTries++;
+  if (sessionTries === 1) throw Object.assign(new Error('Incomplete response'), { retryable: true });
+  return { workout: { title: 'Complete' }, draft: { title: 'Complete' }, session_index: 0 };
+} });
+assert.equal(autoProgram.program.workouts.length, 1);
+assert.equal(sessionTries, 2);
+console.log('Temporary errors auto-retry; quotas, permissions, bounded attempts, and Stop remain enforced');

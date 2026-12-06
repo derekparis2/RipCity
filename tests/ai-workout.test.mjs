@@ -165,3 +165,56 @@ assert.ok(!errorText.includes('server-secret') && !errorText.includes('user-jwt'
 assert.ok(!JSON.stringify(logs).includes('server-secret') && !JSON.stringify(logs).includes('user-jwt'));
 assert.equal(rejectedAttempts, 1, 'unrelated errors are not automatically retried');
 console.log('Provider schema compatibility, detailed errors, and credential redaction checks passed');
+
+const aliasedDraft = structuredClone(draft);
+aliasedDraft.blocks[0].exercises[0].template_id = 'exercise_1';
+assert.equal(validateDraft(aliasedDraft, [template]).workout_blocks[0].workout_exercises[0].exercise_template_id, template.id, 'short provider aliases become canonical facility UUIDs');
+aliasedDraft.blocks[0].exercises[0].template_id = 'exercise_999';
+assert.throws(() => validateDraft(aliasedDraft, [template]), /block 1, exercise 1.*Resume.*completed sessions are kept/);
+state.provider = structuredClone(draft); state.provider.blocks[0].exercises[0].template_id = 'exercise_1';
+response = await handler(request()); assert.equal(response.status, 200);
+const canonicalResponse = await response.json();
+assert.equal(canonicalResponse.draft.blocks[0].exercises[0].template_id, template.id);
+const aliasRequest = JSON.parse(state.calls.filter(c => c.url.includes('generativelanguage')).at(-1).options.body);
+assert.match(aliasRequest.contents[0].parts[0].text, /exercise_1/);
+console.log('Short library reference generation and canonical facility mapping checks passed');
+
+const bothFields = structuredClone(draft);
+bothFields.blocks[0].exercises[0].template_id = 'exercise_1';
+bothFields.blocks[0].exercises[0].new_exercise = { name: 'Unrequested duplicate', input_type: 'custom' };
+const existingWins = validateDraft(bothFields, [template]).workout_blocks[0].workout_exercises[0];
+assert.equal(existingWins.exercise_template_id, template.id);
+assert.equal(existingWins.name, template.name);
+assert.equal(existingWins.input_type, template.input_type);
+assert.equal(existingWins.new_exercise, null, 'valid local template wins without proposing a duplicate');
+bothFields.blocks[0].exercises[0].template_id = group;
+assert.throws(() => validateDraft(bothFields, [template]), /conflicting library references.*Resume/);
+state.provider = structuredClone(draft);
+state.provider.blocks[0].exercises[0].new_exercise = { name: 'Unrequested duplicate', input_type: 'custom' };
+response = await handler(request()); assert.equal(response.status, 200);
+const normalizedBoth = await response.json();
+assert.equal(normalizedBoth.draft.blocks[0].exercises[0].template_id, template.id);
+assert.ok(!('new_exercise' in normalizedBoth.draft.blocks[0].exercises[0]), 'saved/revision payload contains exactly one exercise source');
+console.log('Mixed AI fields normalize to verified local templates; foreign references stay rejected');
+
+state.groups = []; state.calls = []; state.provider = draft;
+response = await handler(request({ group_id: null })); assert.equal(response.status, 200, 'workout generation needs no group');
+assert.ok(!state.calls.some(call => call.url.includes('/groups?')), 'no roster/group lookup for unassigned drafting');
+state.provider = plan16;
+response = await handler(request({ group_id: undefined, mode: 'program', stage: 'plan', options: options16 }));
+assert.equal(response.status, 200, 'program planning needs no group');
+console.log('Unassigned workout and program generation retain facility authorization');
+
+const silentLogger = { error() {} };
+for (const [status, code, retryable] of [[503,'UNAVAILABLE',true],[500,'INTERNAL',true],[400,'INVALID_ARGUMENT',false],[403,'PERMISSION_DENIED',false],[429,'RESOURCE_EXHAUSTED',false]]) {
+  const classify = createHandler({ env, logger: silentLogger, fetcher: async (url, options) => {
+    if (url.includes('generativelanguage')) return Response.json({ error: { status: code, message: 'Temporary upstream failure' } }, { status });
+    return fetcher(url, options);
+  } });
+  const classified = await classify(request({ group_id: null }));
+  assert.equal((await classified.json()).retryable, retryable, `${status} retry classification`);
+}
+state.provider = 'invalid-json';
+response = await handler(request({ group_id: null }));
+assert.equal((await response.json()).retryable, true, 'incomplete generation is retryable');
+console.log('Provider availability, quota, permission and incomplete-output retry metadata checks passed');

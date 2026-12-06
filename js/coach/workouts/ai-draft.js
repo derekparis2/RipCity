@@ -14,7 +14,7 @@
   }
   function lock(value) {
     busy = value;
-    for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-group', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
+    for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
     for (const input of node('ai-program-days')?.querySelectorAll('input') || []) input.disabled = value;
     node('ai-workout-generate').textContent = value ? 'Drafting…' : programJob ? 'Resume Program' : result ? 'Revise Draft' : 'Generate Draft';
     const stop = node('ai-workout-cancel'); if (stop) stop.hidden = !value || !controller;
@@ -66,18 +66,12 @@
     if (!panel) return;
     // Schedule/slot edits must not accidentally import a new workout into a live edit.
     panel.hidden = Boolean(editingProgrammingAssignmentId || editingProgramItemId);
-    const select = node('ai-workout-group');
-    select.replaceChildren(new Option('Choose a group', ''));
-    for (const group of availableGroups) select.add(new Option(group.name, group.id));
   };
   document.addEventListener('DOMContentLoaded', () => {
     if (!node('ai-workout-panel')) return;
     for (const id of ['ai-program-weeks','ai-program-days']) node(id)?.addEventListener('change', () => {
       programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false);
       message('Draft settings changed. Generate a new preview.');
-    });
-    node('ai-workout-group').addEventListener('change', () => {
-      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); message('Group changed. Generate a new draft for this group.');
     });
     node('ai-workout-discard').addEventListener('click', () => {
       programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); message('Draft discarded. Your builder is unchanged.');
@@ -88,11 +82,6 @@
       const prompt = node('ai-workout-prompt').value.trim() || programJob?.prompt || '';
       if (!prompt) { message('Describe the workout or the change you want.', true); return; }
       if (!workoutCoachAccess || editingProgrammingAssignmentId || editingProgramItemId) { message('Open a new workout before generating a draft.', true); return; }
-      if (!node('ai-workout-group').value) {
-        const matches = availableGroups.filter(group => prompt.toLowerCase().includes(group.name.toLowerCase()));
-        if (matches.length === 1) node('ai-workout-group').value = matches[0].id;
-      }
-      if (!node('ai-workout-group').value) { message('Choose the group this workout is for.', true); return; }
       if (result && /^(that'?s good|looks good|use (the )?draft|approved)[.!]?$/i.test(prompt)) {
         message(result.program ? 'Ready when you are—choose Approve & Save after reviewing the full preview.' : 'Ready when you are—choose Use Draft to review it in the builder.'); return;
       }
@@ -110,23 +99,24 @@
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
             body: JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(70000)]) });
           let payload;
-          try { payload = await response.json(); } catch { throw new Error(response.status === 429 ? 'Rate limit reached. Wait a minute, then resume; completed sessions are kept.' : 'AI drafts are unavailable. Completed sessions and your previous draft are kept.'); }
-          if (!response.ok) throw new Error(payload.error || 'Could not create a draft. Completed sessions are kept; resume to retry.');
+          try { payload = await response.json(); } catch { throw Object.assign(new Error(response.status === 429 ? 'Rate limit reached. Wait a minute, then resume; completed sessions are kept.' : 'AI drafts are unavailable. Completed sessions and your previous draft are kept.'), { retryable: [500,502,503,504].includes(response.status) }); }
+          if (!response.ok) throw Object.assign(new Error(payload.error || 'Could not create a draft. Completed sessions are kept; resume to retry.'), { retryable: payload.retryable === true });
           return payload;
         };
         let payload;
         if (mode() === 'program') {
           if (programJob && programJob.prompt !== prompt && programJob.sessions.length && !window.confirm('Changing the instructions will restart generation. Discard the partially generated program?')) return;
           if (!programJob || programJob.prompt !== prompt) programJob = window.RipCityAIProgramGeneration.createJob({ prompt, options,
-            facilityId: workoutCoachAccess.membership.facility_id, groupId: node('ai-workout-group').value, previous: result?.draft || null });
+            facilityId: workoutCoachAccess.membership.facility_id, previous: result?.draft || null });
           payload = await window.RipCityAIProgramGeneration.run(programJob, { request, signal: controller.signal,
-            onProgress: ({ completed, total, slot, planning, waiting }) => {
+            onProgress: ({ completed, total, slot, planning, waiting, retrying, delayMs, attempt, maxRetries }) => {
               const progress = node('ai-program-progress'); if (progress) { progress.hidden = false; progress.max = total; progress.value = completed; }
-              message(planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
+              message(retrying ? `${completed}/${total} workouts ready. Temporary interruption—retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…` : planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
             } });
           programJob = null;
-        } else payload = await request({ facility_id: workoutCoachAccess.membership.facility_id,
-          group_id: node('ai-workout-group').value, mode: 'workout', prompt, draft: result?.draft || null }, controller.signal);
+        } else payload = await window.RipCityAIProgramGeneration.retry(() => request({ facility_id: workoutCoachAccess.membership.facility_id,
+          mode: 'workout', prompt, draft: result?.draft || null }, controller.signal), { signal: controller.signal,
+          onRetry: ({ delayMs, attempt, maxRetries }) => message(`Temporary interruption—retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…`) });
         if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
         render(); node('ai-workout-prompt').value = '';
@@ -142,7 +132,7 @@
         lock(true); message('Saving the program and all workouts…');
         try {
           const { data: programId, error } = await db.rpc('save_ai_program_draft', {
-            p_facility_id: result.facility_id, p_group_id: result.group_id, p_import_id: result.import_id, p_draft: result.draft,
+            p_facility_id: result.facility_id, p_group_id: null, p_import_id: result.import_id, p_draft: result.draft,
           });
           if (error) throw error;
           if (!programId) throw new Error('Could not confirm the saved program. Retry with this same draft.');
@@ -162,8 +152,9 @@
       if (workoutFormDirty && !window.confirm('Replace the unsaved workout in the builder with this AI draft?')) return;
       loadWorkoutIntoBuilder(result.workout, { aiDraft: true });
       node('workout-target-type').value = 'group';
+      const member = node('workout-member'); if (member) member.value = '';
       updateAssignmentControls();
-      for (const input of node('workout-group').querySelectorAll('input[type="checkbox"]')) input.checked = input.value === result.group_id;
+      for (const input of node('workout-group').querySelectorAll('input[type="checkbox"]')) input.checked = false;
       updateWorkoutBuilderOutline();
       result = null; render(); lock(false);
       message('Draft loaded. Review the workout, group, and dates below, then save or assign.');

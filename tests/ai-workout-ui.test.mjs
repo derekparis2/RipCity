@@ -28,6 +28,7 @@ const context = vm.createContext({
   updateAssignmentControls() {}, updateWorkoutBuilderOutline() {},
   fetch: async (_url, options) => { calls++;
     const body = JSON.parse(options.body);
+    assert.ok(!('group_id' in body), 'AI generation does not preselect recipients');
     if (body.stage === 'plan') return { ok: true, json: async () => ({ plan: { name: 'Upper program', description: 'Review', sessions: [1,2].map(week_number => ({ week_number, day_of_week: 1, title: 'Upper', brief: 'Upper body' })) } }) };
     if (body.stage === 'session') return { ok: true, json: async () => ({ workout, draft: { title: 'Upper' }, session_index: body.session_index }) }; return fail ? { ok: false, json: async () => ({ error: 'Quota exhausted' }) }
     : { ok: true, json: async () => (nextPayload || { workout, draft: { title: 'revision' }, group_id: 'group' }) }; },
@@ -40,7 +41,6 @@ ready(); context.window.initializeAIWorkoutDraft();
 assert.equal(node('ai-workout-panel').hidden, false);
 node('ai-workout-prompt').value = 'Make upper body for the 7pm group';
 await node('ai-workout-generate').events.click();
-assert.equal(node('ai-workout-group').value, 'group', 'unique group mention resolves to real option');
 assert.equal(imported, null, 'generation never changes builder');
 assert.equal(node('ai-workout-use').hidden, false);
 assert.equal(node('ai-workout-prompt').value, '');
@@ -59,7 +59,7 @@ node('ai-workout-use').events.click();
 assert.equal(imported.value.title, 'Upper');
 assert.equal(imported.options.aiDraft, true);
 assert.equal(node('workout-target-type').value, 'group');
-assert.deepEqual(node('workout-group').inputs.map(x => x.checked), [true, false]);
+assert.deepEqual(node('workout-group').inputs.map(x => x.checked), [false, false], 'recipient selection is left to the coach');
 assert.equal(node('ai-workout-use').hidden, true);
 context.editingProgramItemId = 'slot'; context.window.initializeAIWorkoutDraft();
 assert.equal(node('ai-workout-panel').hidden, true, 'AI import unavailable inside existing slot edits');
@@ -73,7 +73,7 @@ node('ai-program-weeks').events.change();
 const program = { name: 'Upper program', description: 'Review all weeks', duration_weeks: 2, workouts: [workout], schedule: [
  { week_number: 1, day_of_week: 1, workout_index: 0 }, { week_number: 2, day_of_week: 1, workout_index: 0 }] };
 nextPayload = { mode: 'program', program, draft: { name: 'raw program' }, group_id: 'group' };
-fail = false; node('ai-workout-group').value = 'group'; node('ai-workout-prompt').value = 'Make the full program';
+fail = false; node('ai-workout-prompt').value = 'Make the full program';
 await node('ai-workout-generate').events.click();
 assert.equal(saves.length, 0, 'program generation never saves');
 assert.equal(node('ai-workout-use').textContent, 'Approve & Save Program and Workouts');
@@ -85,6 +85,7 @@ assert.equal(node('ai-workout-use').hidden, false, 'failed save retains preview'
 saveFails = false; await node('ai-workout-use').events.click();
 assert.equal(saves.length, 2);
 assert.equal(saves[0].args.p_import_id, saves[1].args.p_import_id, 'retry reuses approval key');
+assert.ok(saves.every(s => s.args.p_group_id === null), 'reusable programs save without recipients');
 assert.ok(saves.every(s => s.name === 'save_ai_program_draft'), 'only atomic program save is called, no launch');
 assert.equal(node('ai-workout-use').hidden, true);
 console.log('Full-program preview, explicit approval, no auto-launch, and retry checks passed');
