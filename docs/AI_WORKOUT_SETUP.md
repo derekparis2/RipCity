@@ -1,7 +1,8 @@
 # AI workout drafts: staging preview
 
-Branch: `derek/AI-workout`. No database migration, new subscription, or paid AI
-call is required to deploy this disabled preview. Gemini is the initial provider;
+Branch: `derek/AI-workout`. The program-save extension requires migration
+`20261206120000_save_ai_program_drafts.sql` before approving a full program.
+No new subscription or paid AI call is required to deploy this disabled preview. Gemini is the initial provider;
 model and free-tier availability must be confirmed in your Google AI Studio
 account before enabling it. Do not enable paid billing merely to run this trial.
 
@@ -39,7 +40,9 @@ the coach to the explicit Use Draft action without another AI request.
 Use Draft loads a new workout into the existing builder and selects the group.
 It asks before replacing unsaved builder changes. Review the dates, recipients,
 and prescription, then use the existing Save Draft or Create & Assign action.
-AI never creates, assigns, updates, or deletes database records. AI drafting is
+Generation and revision never write database records. Single-workout import
+uses the existing builder save flow. Explicit program approval atomically saves
+the new exercises, workouts, and reusable program; it never launches or assigns it. AI drafting is
 not available while editing a program slot or calendar occurrence.
 
 ## Data and limits
@@ -51,10 +54,19 @@ not available while editing a program slot or calendar occurrence.
   and the prior draft. No member roster, names, emails, maxes, or histories are
   fetched or sent automatically. Coaches must not paste personal information.
 - Google free-tier data may be used to improve products; the panel states this.
-- Exercises must match active template IDs from this facility; descriptions,
-  videos, and input types come from the trusted library, not generated URLs.
-- Limits: 1,500-character instruction, 300 library exercises, 8 blocks, 30 total
-  exercises, 10 sets per exercise, 6,000 output tokens, provider timeout 25 seconds.
+- Existing exercises must match active template IDs from this facility. Missing
+  requested exercises can be proposed with a name, input type, description,
+  equipment, and category; the preview labels them New exercise. They are added
+  to the library only on explicit save, with matching names reused and no
+  generated video URLs. Discarded/failed drafts do not leave new exercises.
+- No short word-count/textarea limit. The endpoint bounds a request to 200,000
+  characters and the instruction to 150,000; oversized requests are rejected
+  without truncation. Provider context/free-quota limits still apply.
+- Workout limits: 300 library exercises, 8 blocks, 30 exercises, 10 sets per
+  exercise, 6,000 output tokens, provider timeout 25 seconds.
+- Program preview limits: 1–8 weeks, 32 scheduled sessions, 12 unique workouts,
+  120 total exercises, 16,000 output tokens, provider timeout 40 seconds.
+  Existing-workout repetition is visible in the full week/day preview.
 - Netlify endpoint rate rule: 5 requests/minute/IP. This is an abuse control,
   not a durable per-user daily budget. Initial access requires a server allowlist.
 - Provider quota/rate errors stop generation; there is no paid fallback/retry.
@@ -64,7 +76,8 @@ not available while editing a program slot or calendar occurrence.
 
 Automated mocked-provider checks cover staff denial, facility/group isolation,
 module switches, malformed/unknown exercises, quotas, revisions, and disabled
-configuration. No real provider call has been run yet.
+configuration. Derek reported successful staging testing of the single-workout feature. The
+expanded program/new-exercise flow still requires fresh staging testing.
 
 Manual staging checks still needed after configuration:
 - Coach generates an upper-body workout and revises an exercise.
@@ -72,7 +85,7 @@ Manual staging checks still needed after configuration:
 - Use Draft selects the correct group; dates still require coach review.
 - Decline replacement of a dirty builder; existing work remains.
 - Generate failure preserves the previous draft and any builder edits.
-- Empty library, disabled workouts, member account, and expired Admin Mode deny.
+- Empty library supports explicitly proposed exercises; disabled workouts, member accounts, and expired Admin Mode deny generation.
 - Another facility cannot supply groups/exercises to this request.
 - Check phone layout; accept only after the strength coach reviews draft quality.
 
@@ -104,4 +117,19 @@ a bypass; owners need the existing explicit facility Admin Mode.
 Use a generic test draft, revise it, and import without assigning first. Then
 let the coach review and explicitly assign an appropriate real session. If the
 pilot fails, set `AI_WORKOUT_ENABLED=false` and redeploy; the manual builder
-and saved workouts remain available. No database migration is required.
+and saved workouts remain available. Apply the program-save migration to production only after its staging checks pass.
+
+
+## Program approval extension
+
+Apply `supabase/migrations/20261206120000_save_ai_program_drafts.sql` in staging,
+then run `sql/diagnostics/test_ai_program_drafts.sql`. The latter creates only
+fake fixtures and rolls them all back. It verifies staff access, isolation,
+rollback, new-exercise linking, complete schedules, no auto-launch, and retries.
+These SQL checks have been prepared but have not been executed by Codex.
+
+Choose Full program with workouts, weeks, and training days. The preview includes
+every slot plus every workout's blocks/prescriptions. Revise before approving.
+Approval saves the entire package atomically and records a private idempotency
+receipt: retrying the same approval returns the same program. Open Programs to
+launch through the existing recipient/start-week/conflict workflow.

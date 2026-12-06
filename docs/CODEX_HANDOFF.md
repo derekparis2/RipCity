@@ -442,3 +442,22 @@ require explicit coach review/save/assignment. See Packages 1C–1D in
   provider request, staging deployment, or production activation has been done.
 - No migrations required. Sam's maxes package remains separate; AI does not
   calculate maxes or percentage-based prescriptions. Program generation is later.
+
+
+### AI scope expanded before merge — 2026-12-06
+
+Derek requested full program drafts, proposed new library exercises, and long
+instructions before merging `derek/AI-workout`. Generation/revision remain
+read-only; the preview shows all weeks, workout prescriptions, and proposed
+new exercises. Explicit full-program approval uses `save_ai_program_draft` to
+save all new library entries/workouts/program items atomically without a launch.
+
+- New migration: `20261206120000_save_ai_program_drafts.sql` (not applied here).
+- New rollback check: `sql/diagnostics/test_ai_program_drafts.sql` (not run here).
+- Effective staff access is now explicitly checked through the existing
+  `get_current_facility_staff_access` RPC, so empty libraries can support new
+  proposed exercises without allowing expired support sessions.
+- 39 local test files pass, with expanded endpoint/UI checks for programs.
+- Derek reported the original single-workout staging test passed; this expanded
+  scope needs a new staging pass before production. Existing Netlify variables
+  and pilot allowlist are reused. Read `AI_WORKOUT_SETUP.md` for current limits.

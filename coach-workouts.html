@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/app-layout.css?v=consistent-spacing-4" />
   <script src="js/shared/feedback.js?v=visible-errors-1"></script>
   <link rel="stylesheet" href="css/feedback.css?v=visible-errors-1" />
-  <link rel="stylesheet" href="css/ai-workout.css?v=1">
+  <link rel="stylesheet" href="css/ai-workout.css?v=programs-3">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=1">
   <meta name="apple-mobile-web-app-title" content="OneBetter">
@@ -62,12 +62,24 @@
         <p id="coach-workouts-message" class="auth-message"></p>
 
         <details class="ai-workout-panel" id="ai-workout-panel" hidden>
-          <summary>Draft with AI <small>Preview</small></summary>
+          <summary>Draft with AI <small>Workouts &amp; programs</small></summary>
           <p>Describe a workout, review it, and request changes before using it.</p>
+          <label for="ai-workout-mode">Create</label>
+          <select id="ai-workout-mode"><option value="workout">One workout</option><option value="program">Full program with workouts</option></select>
+          <div id="ai-program-options" hidden>
+            <label for="ai-program-weeks">Weeks</label>
+            <input id="ai-program-weeks" type="number" min="1" max="8" value="4">
+            <fieldset id="ai-program-days"><legend>Training days</legend>
+              <label><input type="checkbox" value="1" checked>Mon</label><label><input type="checkbox" value="2">Tue</label>
+              <label><input type="checkbox" value="3" checked>Wed</label><label><input type="checkbox" value="4">Thu</label>
+              <label><input type="checkbox" value="5" checked>Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="7">Sun</label>
+            </fieldset>
+            <small>Up to 8 weeks, 32 sessions, and 12 unique workouts. Repeated workouts are shown in every scheduled slot.</small>
+          </div>
           <label for="ai-workout-group">Training group</label>
           <select id="ai-workout-group"><option value="">Choose a group</option></select>
           <label for="ai-workout-prompt">Workout or changes</label>
-          <textarea id="ai-workout-prompt" maxlength="1500" rows="3" placeholder="Make an upper-body day for the 7pm group, 45 minutes, using dumbbells."></textarea>
+          <textarea id="ai-workout-prompt" rows="3" placeholder="Make an upper-body day for the 7pm group, 45 minutes, using dumbbells."></textarea>
           <small>Use training requirements only. Don’t include names, health details, or private member records. Free-tier requests may be used by Google to improve its products.</small>
           <div class="ai-workout-actions">
             <button class="outline-btn" type="button" id="ai-workout-generate">Generate Draft</button>
@@ -245,11 +257,11 @@
   <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/core.js?errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/data.js?errors=visible-feedback-1"></script>
-  <script src="js/coach/workouts/exercise-library.js?errors=visible-feedback-1"></script>
-  <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;ai=drafts-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/exercise-library.js?ai=programs-3&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;ai=programs-3&amp;errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/assignments.js?v=workflow-hotfix-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/history.js?v=workflow-hotfix-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/ai-draft.js?v=1"></script>
-  <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;ai=drafts-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=programs-3"></script>
+  <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;ai=programs-3&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

@@ -13,3 +13,8 @@
 #ai-workout-preview ul { padding-left:22px; }
 #ai-workout-preview li { margin:8px 0; }
 @media(max-width:600px) { .ai-workout-actions button { flex:1 1 100%; } .ai-workout-panel :is(select,textarea) { font-size:16px; } }
+#ai-program-options > input { width:100%; min-height:44px; padding:12px; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:10px; font:inherit; }
+#ai-program-days { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0; border:1px solid var(--border); border-radius:10px; }
+#ai-program-days label { display:flex; align-items:center; gap:6px; margin:8px 0; }
+#ai-workout-preview details { margin:12px 0; padding:12px; border:1px solid var(--border); border-radius:10px; }
+#ai-workout-message a { display:inline-block; margin-left:12px; }

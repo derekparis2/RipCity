@@ -12,19 +12,22 @@ let fail = false;
 let confirmed = false;
 let imported = null;
 let calls = 0;
+let nextPayload = null;
+let saveFails = false;
+const saves = [];
 const workout = { title: 'Upper', focus: 'Strength', description: 'Review', estimated_minutes: 30,
   workout_blocks: [{ name: 'Main', workout_exercises: [{ name: 'Row', sets: 3, reps: '8', rest_time: '', coach_note: '' }] }] };
 const context = vm.createContext({
   document: { getElementById: node, addEventListener(name, fn) { ready = fn; }, createElement: element },
-  window: { confirm: () => confirmed }, Option: function(label, value) { return { label, value }; },
+  window: { confirm: () => confirmed, crypto: { randomUUID: () => 'import-id' } }, Option: function(label, value) { return { label, value }; },
   AbortSignal, workoutCoachAccess: { membership: { facility_id: 'facility' } },
   editingProgrammingAssignmentId: null, editingProgramItemId: null, workoutFormDirty: true,
   availableGroups: [{ id: 'group', name: '7pm group' }],
-  db: { auth: { getSession: async () => ({ data: { session: { access_token: 'jwt' } } }) } },
+  db: { auth: { getSession: async () => ({ data: { session: { access_token: 'jwt' } } }) }, rpc: async (name, args) => { saves.push({ name, args }); return saveFails ? { error: { message: 'Network unavailable' } } : { data: 'saved-program' }; } },
   loadWorkoutIntoBuilder: (value, options) => { imported = { value, options }; },
   updateAssignmentControls() {}, updateWorkoutBuilderOutline() {},
   fetch: async () => { calls++; return fail ? { ok: false, json: async () => ({ error: 'Quota exhausted' }) }
-    : { ok: true, json: async () => ({ workout, draft: { title: 'revision' }, group_id: 'group' }) }; },
+    : { ok: true, json: async () => (nextPayload || { workout, draft: { title: 'revision' }, group_id: 'group' }) }; },
 });
 vm.runInContext(fs.readFileSync('js/coach/workouts/ai-draft.js', 'utf8'), context);
 ready(); context.window.initializeAIWorkoutDraft();
@@ -55,3 +58,27 @@ assert.equal(node('ai-workout-use').hidden, true);
 context.editingProgramItemId = 'slot'; context.window.initializeAIWorkoutDraft();
 assert.equal(node('ai-workout-panel').hidden, true, 'AI import unavailable inside existing slot edits');
 console.log('AI draft review, failed revision, explicit approval, and builder preservation checks passed');
+
+context.editingProgramItemId = null;
+node('ai-workout-mode').value = 'program';
+node('ai-program-weeks').value = '2';
+node('ai-program-days').inputs = [{ value: '1' }];
+node('ai-workout-mode').events.change();
+const program = { name: 'Upper program', description: 'Review all weeks', duration_weeks: 2, workouts: [workout], schedule: [
+ { week_number: 1, day_of_week: 1, workout_index: 0 }, { week_number: 2, day_of_week: 1, workout_index: 0 }] };
+nextPayload = { mode: 'program', program, draft: { name: 'raw program' }, group_id: 'group' };
+fail = false; node('ai-workout-group').value = 'group'; node('ai-workout-prompt').value = 'Make the full program';
+await node('ai-workout-generate').events.click();
+assert.equal(saves.length, 0, 'program generation never saves');
+assert.equal(node('ai-workout-use').textContent, 'Approve & Save Program and Workouts');
+assert.ok(node('ai-workout-preview').children.some(e => e.textContent === 'Week 2'), 'all weeks previewed');
+confirmed = false; await node('ai-workout-use').events.click(); assert.equal(saves.length, 0, 'approval cancellation writes nothing');
+confirmed = true; saveFails = true;
+await node('ai-workout-use').events.click();
+assert.equal(node('ai-workout-use').hidden, false, 'failed save retains preview');
+saveFails = false; await node('ai-workout-use').events.click();
+assert.equal(saves.length, 2);
+assert.equal(saves[0].args.p_import_id, saves[1].args.p_import_id, 'retry reuses approval key');
+assert.ok(saves.every(s => s.name === 'save_ai_program_draft'), 'only atomic program save is called, no launch');
+assert.equal(node('ai-workout-use').hidden, true);
+console.log('Full-program preview, explicit approval, no auto-launch, and retry checks passed');
