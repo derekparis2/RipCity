@@ -38,6 +38,15 @@
   overflow-wrap: anywhere;
 }
 
+.auth-card:has(.platform-brand) .auth-heading h2 {
+  font-family: "Inter", sans-serif;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+
 @media (max-width: 480px) {
   .platform-brand { gap: 12px; }
   .platform-brand .neutral-brand-mark {
