@@ -23,7 +23,7 @@ Git branches:
 Netlify:
 
 - Production deploy should point at `main`.
-- The separate staging site is `https://ripcitystaging.netlify.app`; verify its
+- The separate staging site is `https://onebetterperformance-staging.netlify.app`; verify its
   current deploy-branch setting before relying on the stable integration URL.
 - Pull requests may receive Netlify Deploy Previews after Netlify sees a push
   to the PR branch. Preview frontends share the fake staging database.
@@ -411,3 +411,19 @@ existing builders, facility exercise library, permissions, and maxes system;
 require explicit coach review/save/assignment. See Packages 1C–1D in
 `V3_BACKLOG.md` and “AI-Assisted Workout And Program Drafting” in
 `VERSION_3_PLAN.md`. The current release is not blocked on AI implementation.
+
+
+## OneBetter Branding — 2026-12-05
+
+- `codex/onebetter-branding` branches from `v3-development` for the proposed
+  OneBetter Performance identity, pending Sam’s final name review.
+- Shared login, facility-code registration, facility selection, and owner
+  platform pages use the OneBetter wordmark. The slogan is “Better than yesterday.”
+- Facility branding, including Rip City’s current appearance, remains separate.
+- Staging was renamed in Netlify and its Supabase auth URL configuration was
+  updated by Derek; he reported successful staging auth/link checks.
+- Production URL/environment detection and redirects are unchanged. The old
+  staging hostname has no redirect project configured. Keep production hostname
+  recognition and Supabase auth URL updates coordinated with any later rename.
+- Legal document wording and acceptance versions are unchanged in this visual
+  branding pass; review those separately before broader platform onboarding.
