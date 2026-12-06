@@ -114,3 +114,22 @@ console.log('16-workout capacity and per-session server generation checks passed
 const largerProgram = structuredClone(program16);
 largerProgram.workouts.forEach(w => { w.blocks[0].exercises = Array.from({ length: 10 }, () => structuredClone(draft.blocks[0].exercises[0])); });
 assert.equal(validateProgram(largerProgram, [template], options16).workouts.length, 16, '160 exercises exceed the old 120 cap and are now supported');
+
+const optionalFields = structuredClone(draft);
+optionalFields.description = null;
+optionalFields.blocks[0].exercises[0].reps = 8;
+optionalFields.blocks[0].exercises[0].rest_time = null;
+delete optionalFields.blocks[0].exercises[0].coach_note;
+const normalized = validateDraft(optionalFields, [template]);
+assert.equal(normalized.description, '');
+assert.equal(normalized.workout_blocks[0].workout_exercises[0].reps, '8');
+assert.equal(normalized.workout_blocks[0].workout_exercises[0].rest_time, '');
+assert.equal(normalized.workout_blocks[0].workout_exercises[0].coach_note, '');
+assert.throws(() => validateDraft({ ...draft, title: null }, [template]), /workout title/);
+const invalidNote = structuredClone(draft); invalidNote.blocks[0].exercises[0].coach_note = ['wrong structure'];
+assert.throws(() => validateDraft(invalidNote, [template]), /Dumbbell Row: coach note/);
+assert.throws(() => validateDraft({ ...draft, title: 'x'.repeat(121) }, [template]), /workout title longer than 120/);
+state.provider = optionalFields;
+response = await handler(request()); assert.equal(response.status, 200);
+assert.ok(JSON.parse(state.calls.filter(c => c.url.includes('generativelanguage')).at(-1).options.body).generationConfig.responseJsonSchema, 'provider receives structured output schema');
+console.log('Optional null/missing fields, numeric targets, and field-specific validation checks passed');

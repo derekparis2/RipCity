@@ -3,20 +3,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
-const text = (value, max, required = false) => {
-  if (typeof value !== 'string' || value.length > max || (required && !value.trim())) fail('The draft contains invalid text.');
+const text = (value, max, required = false, field = 'text') => {
+  if (value == null && !required) return '';
+  if (typeof value !== 'string') fail(`AI returned ${field} in the wrong format. Retry this session; completed sessions are kept.`);
+  if (value.length > max) fail(`AI returned ${field} longer than ${max} characters. Shorten that field or retry this session.`);
+  if (required && !value.trim()) fail(`AI left ${field} blank. Retry this session; completed sessions are kept.`);
   return value.trim();
 };
+const targetText = (value, max, required, field) => text(typeof value === 'number' && Number.isFinite(value) ? String(value) : value, max, required, field);
 export function validateDraft(raw, library) {
   const templates = new Map(library.map(row => [row.id, row]));
-  const title = text(raw?.title, 120, true);
-  const description = text(raw?.description, 2000);
-  const focus = text(raw?.focus, 120, true);
+  const title = text(raw?.title, 120, true, 'workout title');
+  const description = text(raw?.description, 2000, false, 'description');
+  const focus = text(raw?.focus, 120, true, 'workout focus');
   if (!Number.isInteger(raw.estimated_minutes) || raw.estimated_minutes < 5 || raw.estimated_minutes > 180) fail('Invalid workout duration.');
   if (!Array.isArray(raw.blocks) || !raw.blocks.length || raw.blocks.length > 8) fail('A draft needs 1–8 blocks.');
   let count = 0;
   const workout_blocks = raw.blocks.map((block, block_order) => {
-    const name = text(block.name, 80, true);
+    const name = text(block.name, 80, true, `block ${block_order + 1} name`);
     if (!Array.isArray(block.exercises) || !block.exercises.length || block.exercises.length > 10) fail('Invalid exercise list.');
     const workout_exercises = block.exercises.map((exercise, exercise_order) => {
       if (++count > 30) fail('A draft can contain at most 30 exercises.');
@@ -25,8 +29,8 @@ export function validateDraft(raw, library) {
       if (exercise.template_id && exercise.new_exercise) fail('Choose a library exercise or a new exercise, not both.');
       if (!exercise.template_id && exercise.new_exercise) {
         const proposal = exercise.new_exercise;
-        newExercise = { name: text(proposal.name, 120, true), input_type: text(proposal.input_type, 30, true),
-          description: text(proposal.description, 1000), equipment: text(proposal.equipment, 120), category: text(proposal.category, 80) };
+        newExercise = { name: text(proposal.name, 120, true, 'new exercise name'), input_type: text(proposal.input_type, 30, true, 'new exercise input type'),
+          description: text(proposal.description, 1000, false, 'new exercise description'), equipment: text(proposal.equipment, 120, false, 'new exercise equipment'), category: text(proposal.category, 80, false, 'new exercise category') };
         if (!['weight_reps','band_color','completion','time','distance','custom'].includes(newExercise.input_type)) fail('Invalid new exercise input type.');
         const existing = library.find(row => row.name.trim().toLowerCase() === newExercise.name.toLowerCase());
         if (existing) { template = existing; newExercise = null; }
@@ -36,8 +40,8 @@ export function validateDraft(raw, library) {
       if (!Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 10) fail('Invalid set count.');
       return { exercise_template_id: template.id, name: template.name, input_type: template.input_type,
         description: template.description || '', video_url: template.video_url || '', exercise_order, new_exercise: newExercise,
-        sets: exercise.sets, reps: text(exercise.reps, 120, true), rest_time: text(exercise.rest_time, 80),
-        coach_note: text(exercise.coach_note, 500) };
+        sets: exercise.sets, reps: targetText(exercise.reps, 120, true, `${template.name}: reps/target`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`),
+        coach_note: text(exercise.coach_note, 500, false, `${template.name}: coach note`) };
     });
     return { name, block_order, workout_exercises };
   });
@@ -60,8 +64,8 @@ function validateProgramOptions(options) {
 }
 export function validateProgram(raw, library, options) {
   const { weeks, days } = validateProgramOptions(options);
-  const name = text(raw?.name, 120, true);
-  const description = text(raw?.description, 2000);
+  const name = text(raw?.name, 120, true, 'program name');
+  const description = text(raw?.description, 2000, false, 'description');
   if (raw.duration_weeks !== weeks) fail('The generated program duration does not match your request.');
   if (!Array.isArray(raw.workouts) || !raw.workouts.length || raw.workouts.length > 32) fail('A program needs 1–32 unique workouts.');
   const workouts = raw.workouts.map(w => validateDraft(w, library));
@@ -82,8 +86,8 @@ export function validateProgram(raw, library, options) {
 }
 export function validateProgramPlan(raw, options) {
   const { weeks, days } = validateProgramOptions(options);
-  const name = text(raw?.name, 120, true);
-  const description = text(raw?.description, 2000);
+  const name = text(raw?.name, 120, true, 'program name');
+  const description = text(raw?.description, 2000, false, 'description');
   if (!Array.isArray(raw?.sessions) || raw.sessions.length !== weeks * days.length) fail('The plan must include every selected week and training day.');
   const seen = new Set();
   const sessions = raw.sessions.map(slot => {
@@ -91,13 +95,29 @@ export function validateProgramPlan(raw, options) {
     const key = `${slot.week_number}:${slot.day_of_week}`;
     if (seen.has(key)) fail('The plan has a duplicate training day.');
     seen.add(key);
-    return { week_number: slot.week_number, day_of_week: slot.day_of_week, title: text(slot.title, 120, true), brief: text(slot.brief, 4000, true) };
+    return { week_number: slot.week_number, day_of_week: slot.day_of_week, title: text(slot.title, 120, true, 'session title'), brief: text(slot.brief, 4000, true, 'session brief') };
   }).sort((a,b) => a.week_number-b.week_number || a.day_of_week-b.day_of_week);
   return { name, description, sessions };
 }
 function programRevisionPayload(program) {
   return { ...program, workouts: program.workouts.map(revisionPayload) };
 }
+
+// JSON Schema keeps optional notes and numeric targets predictable at the source.
+const string = maxLength => ({ type: 'string', maxLength });
+const object = (properties, required) => ({ type: 'object', properties, required });
+const proposedExerciseSchema = object({ name: string(120), input_type: { type: 'string', enum: ['weight_reps','band_color','completion','time','distance','custom'] },
+  description: string(1000), equipment: string(120), category: string(80) }, ['name','input_type']);
+const exerciseSchema = object({ template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
+  sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), rest_time: string(80), coach_note: string(500) }, ['sets','reps']);
+const workoutSchema = object({ title: string(120), focus: string(120), description: string(2000),
+  estimated_minutes: { type: 'integer', minimum: 5, maximum: 180 },
+  blocks: { type: 'array', minItems: 1, maxItems: 8, items: object({ name: string(80),
+    exercises: { type: 'array', minItems: 1, maxItems: 10, items: exerciseSchema } }, ['name','exercises']) } }, ['title','focus','estimated_minutes','blocks']);
+const planSchema = object({ name: string(120), description: string(2000), sessions: { type: 'array', minItems: 1, maxItems: 32,
+  items: object({ week_number: { type: 'integer', minimum: 1, maximum: 8 }, day_of_week: { type: 'integer', minimum: 1, maximum: 7 },
+    title: string(120), brief: string(4000) }, ['week_number','day_of_week','title','brief']) } }, ['name','sessions']);
+const explanationSchema = object({ error: string(2000) }, ['error']);
 
 export const config = { rateLimit: { action: 'rate_limit', aggregateBy: 'ip', windowSize: 60, windowLimit: 5 } };
 
@@ -118,7 +138,7 @@ export function createHandler({ env = process.env, fetcher = fetch } = {}) {
       try { body = JSON.parse(rawBody); } catch { fail('Invalid request.'); }
       if (!UUID.test(body.facility_id) || !UUID.test(body.group_id)) fail('Choose a facility group first.');
       if (typeof body.prompt === 'string' && body.prompt.length > 150000) fail('This request is too long for one generation. Shorten it or split it into revisions.', 413);
-      const prompt = text(body.prompt, 150000, true);
+      const prompt = text(body.prompt, 150000, true, 'instructions');
       const stage = body.stage || 'complete';
       const isProgram = body.mode === 'program';
       if (body.mode && !['workout', 'program'].includes(body.mode)) fail('Invalid draft type.');
@@ -172,7 +192,8 @@ export function createHandler({ env = process.env, fetcher = fetch } = {}) {
         body: JSON.stringify({ systemInstruction: { parts: [{ text: instruction }] },
           contents: [{ role: 'user', parts: [{ text: JSON.stringify({ request: prompt, group: group.name, options: isProgram ? body.options : undefined, plan: plan ? { name: plan.name, description: plan.description } : undefined, session,
             library: library.map(({ id, name, input_type, equipment, category }) => ({ id, name, input_type, equipment, category })), previous }) }] }],
-          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : 8000, temperature: 0.4 } }),
+          generationConfig: { responseMimeType: 'application/json',
+            ...((!isProgram || stage !== 'complete') ? { responseJsonSchema: { anyOf: [isProgram && stage === 'plan' ? planSchema : workoutSchema, explanationSchema] } } : {}), maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : 8000 } }),
       });
       if (response.status === 429) return json({ error: 'AI rate or quota limit reached. Your completed sessions are kept; wait and resume.', retry_after: response.headers?.get('retry-after') || null }, 429);
       if (!response.ok) {
@@ -185,7 +206,7 @@ export function createHandler({ env = process.env, fetcher = fetch } = {}) {
       let draft;
       try { draft = JSON.parse(result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || ''); }
       catch { fail('AI returned an incomplete draft. Try again; your builder has not changed.', 502); }
-      if (draft.error) fail(text(draft.error, 500, true), 422);
+      if (draft.error) fail(text(draft.error, 2000, true, 'AI explanation'), 422);
       if (isProgram && stage === 'plan') return json({ mode: 'program', plan: validateProgramPlan(draft, body.options), group_id: group.id });
       if (isProgram && stage === 'session') {
         const workout = validateDraft(draft, library);
