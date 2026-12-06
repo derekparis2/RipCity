@@ -473,6 +473,8 @@ async function createTemplateFromWorkoutExercise(exercise) {
       facility_id: workoutCoachAccess.membership.facility_id,
       created_by: workoutCoachAccess.profile.id,
       name: exercise.name,
+      equipment: exercise.equipment || null,
+      category: exercise.category || null,
       input_type: exercise.input_type || "completion",
       is_unilateral: Boolean(exercise.is_unilateral),
       description: exercise.description,

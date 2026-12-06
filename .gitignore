@@ -1,0 +1,5 @@
+# Local provider credentials and Netlify development state
+.env
+.env.*
+!.env.example
+.netlify/
