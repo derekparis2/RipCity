@@ -45,6 +45,7 @@ function buildRecentWorkoutSelect(includeOptionalExerciseColumns = true) {
     workout_assignments (
       id,
       assigned_date,
+      calendar_removed_at,
       assigned_by,
       assigner:profiles!workout_assignments_assigned_by_fkey (
         id,
@@ -129,7 +130,7 @@ function renderRecentWorkoutAssignerOptions() {
   const selectedValue = select.value || "all";
   const staff = new Map();
   getReusableWorkoutRows().forEach(workout => {
-    (workout.workout_assignments || []).forEach(assignment => {
+    ((workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at)).forEach(assignment => {
       if (assignment.assigned_by) {
         staff.set(assignment.assigned_by, window.RipCityWorkoutData.getProfileName(assignment.assigner));
       }
@@ -153,7 +154,7 @@ function getRecentWorkoutFilters() {
 }
 
 function workoutMatchesRecentFilters(workout, filters) {
-  const assignments = workout.workout_assignments || [];
+  const assignments = (workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at);
   const targetLabels = assignments.map(getAssignmentTargetLabel);
   const searchableText = [
     workout.title,
@@ -196,7 +197,7 @@ function renderRecentWorkouts() {
   const reusableWorkouts = getReusableWorkoutRows();
   if (!reusableWorkouts.length) {
     if (count) count.textContent = "No workouts yet";
-    list.innerHTML = `<div class="empty-state">No workouts created yet.</div>`;
+    list.innerHTML = `<div class="empty-state">Your Workout Library is empty. <a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("coach-workouts.html#workout-details-step"))}">Create your first workout</a></div>`;
     return;
   }
 
@@ -210,12 +211,12 @@ function renderRecentWorkouts() {
   }
 
   if (!filteredWorkouts.length) {
-    list.innerHTML = `<div class="empty-state">No created workouts match those filters.</div>`;
+    list.innerHTML = `<div class="empty-state">No workouts match these filters. Clear the search or choose a different filter.</div>`;
     return;
   }
 
   list.innerHTML = filteredWorkouts.map(workout => {
-    const assignments = workout.workout_assignments || [];
+    const assignments = (workout.workout_assignments || []).filter(assignment => !assignment.calendar_removed_at);
     const canManageAssignments = canManageWorkoutAssignments(workout);
     const targetLabels = assignments.map(getAssignmentTargetLabel);
     const targetLabel = targetLabels.length
@@ -326,7 +327,7 @@ function renderRecentWorkouts() {
             <label>
               Assigned Dates
               <span class="workout-date-input-row">
-                <input type="date" value="${formatLocalDate(new Date())}" data-reuse-date="${window.RipCityUI.attr(workout.id)}" />
+                <input type="date" value="${window.RipCityAccess?.getFacilityDateKey?.() || formatLocalDate(new Date())}" data-reuse-date="${window.RipCityUI.attr(workout.id)}" />
                 <button class="outline-btn small-inline-btn" type="button" data-add-reuse-date="${window.RipCityUI.attr(workout.id)}">Add Date</button>
               </span>
               <span class="workout-selected-dates" data-reuse-selected-dates="${window.RipCityUI.attr(workout.id)}">
