@@ -22,6 +22,7 @@ async function initCoachProgrammingPage() {
     renderProgrammingScopeOptions(preferences.scopeId);
     await loadRecentWorkouts();
     await loadWorkoutPrograms();
+    window.initializeAIWorkoutDraft?.();
     showWorkoutMessage("");
   } catch (error) {
     console.error(error);

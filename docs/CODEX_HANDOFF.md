@@ -461,3 +461,12 @@ save all new library entries/workouts/program items atomically without a launch.
 - Derek reported the original single-workout staging test passed; this expanded
   scope needs a new staging pass before production. Existing Netlify variables
   and pilot allowlist are reused. Read `AI_WORKOUT_SETUP.md` for current limits.
+
+
+### AI entry points — 2026-12-06
+
+Program generation now lives only in Workout Planner → Programs → Draft Program
+with AI. Workout Builder retains Draft Workout with AI for one session. Both
+pages reuse `ai-draft.js`, with fixed page-specific draft modes. Program approval
+refreshes the Programs/workout library in place without using builder-only globals.
+No further migration is needed for this relocation.

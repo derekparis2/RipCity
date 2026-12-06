@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const nodes = new Map();
-function element() { return { value: '', textContent: '', hidden: false, disabled: false, children: [], events: {},
+function element() { return { dataset: {}, value: '', textContent: '', hidden: false, disabled: false, children: [], events: {},
   classList: { toggle() {} }, addEventListener(name, fn) { this.events[name] = fn; },
   replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
   add(child) { this.children.push(child); }, setAttribute() {}, querySelectorAll() { return this.inputs || []; } }; }
@@ -60,10 +60,10 @@ assert.equal(node('ai-workout-panel').hidden, true, 'AI import unavailable insid
 console.log('AI draft review, failed revision, explicit approval, and builder preservation checks passed');
 
 context.editingProgramItemId = null;
-node('ai-workout-mode').value = 'program';
+node('ai-workout-panel').dataset.aiMode = 'program';
 node('ai-program-weeks').value = '2';
 node('ai-program-days').inputs = [{ value: '1' }];
-node('ai-workout-mode').events.change();
+node('ai-program-weeks').events.change();
 const program = { name: 'Upper program', description: 'Review all weeks', duration_weeks: 2, workouts: [workout], schedule: [
  { week_number: 1, day_of_week: 1, workout_index: 0 }, { week_number: 2, day_of_week: 1, workout_index: 0 }] };
 nextPayload = { mode: 'program', program, draft: { name: 'raw program' }, group_id: 'group' };
@@ -82,3 +82,15 @@ assert.equal(saves[0].args.p_import_id, saves[1].args.p_import_id, 'retry reuses
 assert.ok(saves.every(s => s.name === 'save_ai_program_draft'), 'only atomic program save is called, no launch');
 assert.equal(node('ai-workout-use').hidden, true);
 console.log('Full-program preview, explicit approval, no auto-launch, and retry checks passed');
+
+// Programs page has no workout builder globals; approval must stay independent.
+delete context.workoutFormDirty;
+context.loadWorkoutIntoBuilder = () => { throw new Error('Program approval touched the workout builder'); };
+let refreshes = 0;
+context.loadWorkoutPrograms = async () => { refreshes++; };
+context.loadRecentWorkouts = async () => { refreshes++; };
+node('ai-workout-prompt').value = 'Another program';
+await node('ai-workout-generate').events.click();
+await node('ai-workout-use').events.click();
+assert.equal(refreshes, 2, 'Programs page refreshes its library after successful approval');
+assert.equal(node('ai-workout-use').hidden, true);

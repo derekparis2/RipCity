@@ -61,21 +61,9 @@
 
         <p id="coach-workouts-message" class="auth-message"></p>
 
-        <details class="ai-workout-panel" id="ai-workout-panel" hidden>
-          <summary>Draft with AI <small>Workouts &amp; programs</small></summary>
+        <details class="ai-workout-panel" id="ai-workout-panel" data-ai-mode="workout" hidden>
+          <summary>Draft Workout with AI</summary>
           <p>Describe a workout, review it, and request changes before using it.</p>
-          <label for="ai-workout-mode">Create</label>
-          <select id="ai-workout-mode"><option value="workout">One workout</option><option value="program">Full program with workouts</option></select>
-          <div id="ai-program-options" hidden>
-            <label for="ai-program-weeks">Weeks</label>
-            <input id="ai-program-weeks" type="number" min="1" max="8" value="4">
-            <fieldset id="ai-program-days"><legend>Training days</legend>
-              <label><input type="checkbox" value="1" checked>Mon</label><label><input type="checkbox" value="2">Tue</label>
-              <label><input type="checkbox" value="3" checked>Wed</label><label><input type="checkbox" value="4">Thu</label>
-              <label><input type="checkbox" value="5" checked>Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="7">Sun</label>
-            </fieldset>
-            <small>Up to 8 weeks, 32 sessions, and 12 unique workouts. Repeated workouts are shown in every scheduled slot.</small>
-          </div>
           <label for="ai-workout-group">Training group</label>
           <select id="ai-workout-group"><option value="">Choose a group</option></select>
           <label for="ai-workout-prompt">Workout or changes</label>
@@ -261,7 +249,7 @@
   <script src="js/coach/workouts/builder.js?v=programming-actions-1&amp;ai=programs-3&amp;errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/assignments.js?v=workflow-hotfix-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/history.js?v=workflow-hotfix-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/ai-draft.js?v=programs-3"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=page-split-4"></script>
   <script src="js/coach/workouts/page.js?v=programming-actions-1&amp;ai=programs-3&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

@@ -32,7 +32,8 @@ normal manual builder remains usable. Environment mismatches fail closed.
 
 ## Coach flow
 
-Open Workout Builder → Draft with AI. Select a group (or mention its exact name
+Open Workout Builder → Draft Workout with AI. For a full program, use
+Workout Planner → Programs → Draft Program with AI. Select a group (or mention its exact name
 in the prompt), describe the workout, and Generate Draft. Review the returned
 blocks, then type another instruction and Revise Draft. “That's good” directs
 the coach to the explicit Use Draft action without another AI request.
@@ -128,7 +129,7 @@ fake fixtures and rolls them all back. It verifies staff access, isolation,
 rollback, new-exercise linking, complete schedules, no auto-launch, and retries.
 These SQL checks have been prepared but have not been executed by Codex.
 
-Choose Full program with workouts, weeks, and training days. The preview includes
+In Workout Planner → Programs → Draft Program with AI, choose weeks and training days. The preview includes
 every slot plus every workout's blocks/prescriptions. Revise before approving.
 Approval saves the entire package atomically and records a private idempotency
 receipt: retrying the same approval returns the same program. Open Programs to

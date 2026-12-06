@@ -3,7 +3,7 @@
   let result = null;
   let busy = false;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-  const mode = () => node('ai-workout-mode').value || 'workout';
+  const mode = () => node('ai-workout-panel')?.dataset?.aiMode || 'workout';
   const node = id => document.getElementById(id);
   function message(value, error = false) {
     const element = node('ai-workout-message');
@@ -12,8 +12,8 @@
   }
   function lock(value) {
     busy = value;
-    for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-group', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) node(id).disabled = value;
-    for (const input of node('ai-program-days').querySelectorAll('input')) input.disabled = value;
+    for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-group', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
+    for (const input of node('ai-program-days')?.querySelectorAll('input') || []) input.disabled = value;
     node('ai-workout-generate').textContent = value ? 'Drafting…' : result ? 'Revise Draft' : 'Generate Draft';
     node('ai-workout-panel').setAttribute('aria-busy', String(value));
   }
@@ -69,9 +69,8 @@
   };
   document.addEventListener('DOMContentLoaded', () => {
     if (!node('ai-workout-panel')) return;
-    for (const id of ['ai-workout-mode','ai-program-weeks','ai-program-days']) node(id).addEventListener('change', () => {
+    for (const id of ['ai-program-weeks','ai-program-days']) node(id)?.addEventListener('change', () => {
       result = null; render(); lock(false);
-      node('ai-program-options').hidden = mode() !== 'program';
       message('Draft settings changed. Generate a new preview.');
     });
     node('ai-workout-group').addEventListener('change', () => {
@@ -93,7 +92,7 @@
       if (result && /^(that'?s good|looks good|use (the )?draft|approved)[.!]?$/i.test(prompt)) {
         message(result.program ? 'Ready when you are—choose Approve & Save after reviewing the full preview.' : 'Ready when you are—choose Use Draft to review it in the builder.'); return;
       }
-      const options = { weeks: Number(node('ai-program-weeks').value), days: Array.from(node('ai-program-days').querySelectorAll('input:checked')).map(input => Number(input.value)) };
+      const options = mode() === 'program' ? { weeks: Number(node('ai-program-weeks').value), days: Array.from(node('ai-program-days').querySelectorAll('input:checked')).map(input => Number(input.value)) } : undefined;
       if (mode() === 'program' && (!Number.isInteger(options.weeks) || options.weeks < 1 || options.weeks > 8 || !options.days.length || options.weeks * options.days.length > 32)) {
         message('Choose 1–8 weeks and training days, up to 32 total sessions.', true); return;
       }
@@ -109,6 +108,7 @@
         let payload;
         try { payload = await response.json(); } catch { throw new Error(response.status === 429 ? 'Too many requests. Wait a minute and try again.' : 'AI drafts are unavailable. Your builder is unchanged.'); }
         if (!response.ok) throw new Error(payload.error || 'Could not create a draft.');
+        if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
         render(); node('ai-workout-prompt').value = '';
         message(result.program ? 'Review the entire schedule and each workout. Request changes or explicitly approve saving. Nothing is saved or assigned yet.' : 'Review the draft below. Request changes, or choose Use Draft. Nothing is saved yet.');
@@ -128,7 +128,11 @@
           if (error) throw error;
           if (!programId) throw new Error('Could not confirm the saved program. Retry with this same draft.');
           result = null; render();
-          message('Program and workouts saved. Your current builder is unchanged. Open Programs to review and launch it.');
+          message('Program and workouts saved. Review and launch the program below.');
+          if (typeof loadWorkoutPrograms === 'function') {
+            try { await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts()]); }
+            catch { message('Program saved. Reload the Programs tab to see it.'); }
+          }
           const link = document.createElement('a'); link.href = 'coach-programming.html?view=programs';
           link.textContent = 'Open Programs'; link.className = 'outline-link'; node('ai-workout-message').append(link);
         } catch (error) {
