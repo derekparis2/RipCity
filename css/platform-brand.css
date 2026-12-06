@@ -1,0 +1,48 @@
+/* Shared platform identity only; facility headers keep their own branding. */
+.platform-brand {
+  gap: 16px;
+  min-width: 0;
+}
+
+.platform-brand > div {
+  min-width: 0;
+}
+
+.platform-brand .neutral-brand-mark {
+  font-family: "Inter", sans-serif;
+  letter-spacing: -0.06em;
+}
+
+.platform-brand h1 {
+  margin: 0;
+  font-family: "Inter", sans-serif;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.platform-brand-category {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.platform-brand p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .platform-brand { gap: 12px; }
+  .platform-brand .neutral-brand-mark {
+    width: 46px;
+    height: 46px;
+    font-size: 20px;
+  }
+}
