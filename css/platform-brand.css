@@ -76,6 +76,14 @@
   text-transform: none;
 }
 
+.auth-card .platform-login-heading h2 {
+  margin: 0;
+}
+
+.auth-card .platform-login-heading #login-description {
+  margin: 8px 0 0;
+}
+
 .platform-page .platform-hero p {
   margin: 8px 0 0;
   color: var(--muted);
