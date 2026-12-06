@@ -23,15 +23,23 @@ function loadClient(hostname) {
   return { window, createdWith };
 }
 
-const production = loadClient("rip-city-training.netlify.app");
-assert.equal(production.window.RIP_CITY_ENVIRONMENT, "production");
-assert.equal(
-  production.createdWith.url,
-  "https://fdzmfohcuratbuitkwoy.supabase.co",
-);
+for (const hostname of [
+  "rip-city-training.netlify.app",
+  "onebetterperformance.com",
+  "www.onebetterperformance.com",
+]) {
+  const production = loadClient(hostname);
+  assert.equal(production.window.RIP_CITY_ENVIRONMENT, "production", hostname);
+  assert.equal(production.createdWith.url, "https://fdzmfohcuratbuitkwoy.supabase.co");
+}
 
 for (const hostname of [
   "ripcitystaging.netlify.app",
+  "onebetterperformance-staging.netlify.app",
+  "staging.onebetterperformance.com",
+  "deploy-preview-1--onebetterperformance-staging.netlify.app",
+  "onebetterperformance.com.example.com",
+  "notonebetterperformance.com",
   "deploy-preview-17--ripcitystaging.netlify.app",
   "deploy-preview-18--rip-city-training.netlify.app",
   "localhost",

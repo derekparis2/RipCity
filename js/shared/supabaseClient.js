@@ -1,4 +1,4 @@
-// Only the exact live hostname may use production. Local development, the
+// Only explicitly approved live hostnames may use production. Local development, the
 // shared staging site, and every deploy preview default to fake-data staging.
 // This keeps release previews from reading or writing live Rip City data.
 const SUPABASE_ENVIRONMENTS = Object.freeze({
@@ -12,9 +12,13 @@ const SUPABASE_ENVIRONMENTS = Object.freeze({
   }),
 });
 
-const LIVE_SITE_HOSTNAME = "rip-city-training.netlify.app";
+const LIVE_SITE_HOSTNAMES = Object.freeze([
+  "rip-city-training.netlify.app",
+  "onebetterperformance.com",
+  "www.onebetterperformance.com",
+]);
 const currentHostname = window.location.hostname.toLowerCase();
-const SUPABASE_ENVIRONMENT = currentHostname === LIVE_SITE_HOSTNAME
+const SUPABASE_ENVIRONMENT = LIVE_SITE_HOSTNAMES.includes(currentHostname)
   ? "production"
   : "staging";
 const { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY } =
