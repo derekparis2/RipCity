@@ -271,3 +271,19 @@ response = await handler(request({ ...consistencyRequest, exercise_bindings: [{ 
 assert.equal(response.status, 400);
 assert.equal(state.calls.filter(call => call.url.includes('generativelanguage')).length, providerCalls, 'foreign binding rejected before provider call');
 console.log('Session endpoint applies verified program choices, preserves equipment, cleans titles and rejects foreign bindings');
+
+// Description guidance is part of the provider request for all drafting paths.
+state.library = [template]; state.provider = draft;
+await handler(request({ group_id: null }));
+let descriptionInstruction = JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).systemInstruction.parts[0].text;
+assert.match(descriptionInstruction, /1-2 short, coach-facing sentences/);
+assert.match(descriptionInstruction, /Never paste the block\/exercise list/);
+assert.match(descriptionInstruction, /Preserve an explicitly supplied description/);
+assert.match(descriptionInstruction, /Do not invent effort targets or benefits/);
+assert.match(descriptionInstruction, /session-wide effort target/);
+state.provider = { name: 'Short summary fixture', sessions: [{ week_number: 1, day_of_week: 1, title: 'Upper', brief: 'Strength' }] };
+await handler(request({ group_id: null, mode: 'program', stage: 'plan', options: { weeks: 1, days: [1] } }));
+descriptionInstruction = JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).systemInstruction.parts[0].text;
+assert.match(descriptionInstruction, /program description in 1-2 short/);
+assert.match(descriptionInstruction, /Do not paste session briefs/);
+console.log('Description instructions cover concise summaries, explicit coach wording and effort, and no invented benefits');

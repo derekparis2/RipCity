@@ -3,7 +3,7 @@ import { createJobRunner, isTrustedJobOrigin } from '../netlify/functions/lib/ai
 
 const id = '11111111-1111-4111-8111-111111111111';
 const facility = '22222222-2222-4222-8222-222222222222';
-const env = { AI_BACKGROUND_ENABLED: 'true', AI_WORKOUT_ENABLED: 'true', AI_SUPABASE_URL: 'https://xjgmjliqqkhfnqphigbk.supabase.co',
+const env = { AI_PROGRAM_BATCH_SIZE: '1', AI_BACKGROUND_ENABLED: 'true', AI_WORKOUT_ENABLED: 'true', AI_SUPABASE_URL: 'https://xjgmjliqqkhfnqphigbk.supabase.co',
   AI_SUPABASE_PUBLISHABLE_KEY: 'public', URL: 'https://onebetterperformance-staging.netlify.app', SITE_NAME: 'onebetterperformance-staging' };
 const plan = { name: 'Background fixture', description: '', sessions: [1,2,4,5].map(day_of_week =>
   ({ week_number: 1, day_of_week, title: 'Strength', brief: 'Rows' })) };
@@ -11,9 +11,9 @@ const input = { mode: 'program', prompt: 'Four sessions', options: { weeks: 1, d
 const makeRequest = (host = 'deploy-preview-38--onebetterperformance-staging.netlify.app') => new Request(`https://${host}/.netlify/functions/ai-generation-background`, {
   method: 'POST', headers: { Authorization: 'Bearer transient-jwt' }, body: JSON.stringify({ job_id: id }),
 });
-function fixture({ failAt, yieldAfter = false, pauseAfter = null } = {}) {
+function fixture({ failAt, yieldAfter = false, pauseAfter = null, batchSize = 1 } = {}) {
   let stored = { id, facility_id: facility, mode: 'program', input, checkpoint: {}, status: 'queued', worker: null };
-  let clock = 0; const steps = []; const writes = []; let dispatches = 0;
+  let clock = 0; let generationCalls = 0; const steps = []; const writes = []; let dispatches = 0;
   const fetcher = async (url, init) => {
     assert.equal(init.headers.Authorization, 'Bearer transient-jwt');
     if (url.includes('/.netlify/functions/')) { dispatches++; return new Response(null, { status: 202 }); }
@@ -36,16 +36,20 @@ function fixture({ failAt, yieldAfter = false, pauseAfter = null } = {}) {
     return Response.json({ id, status: stored.status });
   };
   const generate = async request => {
+    generationCalls++;
     assert.equal(request.headers.get('authorization'), 'Bearer transient-jwt');
     const body = await request.json();
     if (body.stage === 'plan') return Response.json({ plan });
+    if (body.stage === 'batch') return Response.json({ sessions: body.session_indices.map(session_index => {
+      steps.push(session_index); return { session_index, workout: { title: `Session ${session_index}` }, draft: { title: `Session ${session_index}` } };
+    }) });
     steps.push(body.session_index);
     if (body.session_index === failAt) return Response.json({ error: 'Quota exhausted', retryable: false }, { status: 429 });
     if (yieldAfter) clock = 601000;
     return Response.json({ session_index: body.session_index, workout: { title: `Session ${body.session_index}` }, draft: { title: `Session ${body.session_index}` } });
   };
-  const run = createJobRunner({ env, fetcher, generate, logger: { warn() {}, error() {} }, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
-  return { run, steps, writes, get stored() { return stored; }, get dispatches() { return dispatches; },
+  const run = createJobRunner({ env: { ...env, AI_PROGRAM_BATCH_SIZE: batchSize === 1 ? '1' : undefined }, fetcher, generate, logger: { warn() {}, error() {} }, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
+  return { run, steps, writes, get stored() { return stored; }, get dispatches() { return dispatches; }, get generationCalls() { return generationCalls; },
     resume() { stored.status = 'queued'; }, clearFailure() { failAt = undefined; }, resetClock() { yieldAfter = false; } };
 }
 const complete = fixture();
@@ -102,3 +106,11 @@ for (const origin of ['https://deploy-preview-38--another-site.netlify.app',
   assert.equal(isTrustedJobOrigin(origin, env), false, 'preview authorization is restricted to this site and recognized deployment formats');
 }
 console.log('Runtime-only preview authorization and lookalike/foreign-origin rejection passed');
+
+const batchedWorker = fixture({ batchSize: 2 });
+await batchedWorker.run(makeRequest());
+assert.equal(batchedWorker.stored.status, 'ready');
+assert.equal(batchedWorker.stored.result.program.workouts.length, 4);
+assert.equal(batchedWorker.generationCalls, 3, 'background worker defaults to one plan plus two batches for four workouts');
+assert.ok(batchedWorker.writes.some(write => write.checkpoint.sessions.length === 2));
+console.log('Background batching publishes the complete preview and checkpoints each accepted pair');

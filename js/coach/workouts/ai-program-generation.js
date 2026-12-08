@@ -41,7 +41,7 @@
     }
     return [...bindings.values()];
   }
-  async function run(job, { request, onProgress = () => {}, onCheckpoint = async () => {}, signal, pause = wait, now = Date.now }) {
+  async function run(job, { request, onProgress = () => {}, onCheckpoint = async () => {}, signal, pause = wait, now = Date.now, batchSize = 1 }) {
     const budget = { remaining: 6 };
     const call = (body, verify) => retry(async () => {
       signal?.throwIfAborted();
@@ -52,7 +52,12 @@
       }
       signal?.throwIfAborted();
       job.lastRequestAt = now();
-      const response = await request({ facility_id: job.facilityId, mode: 'program', options: job.options, prompt: job.prompt, ...body }, signal);
+      let response;
+      try { response = await request({ facility_id: job.facilityId, mode: 'program', options: job.options, prompt: job.prompt, ...body }, signal); }
+      catch (error) {
+        if (body.stage === 'batch' && error.batchFallback) error.retryable = false;
+        throw error;
+      }
       signal?.throwIfAborted();
       verify(response);
       return response;
@@ -71,6 +76,31 @@
       const index = job.sessions.length;
       const slot = job.plan.sessions[index];
       onProgress({ completed: index, total: job.plan.sessions.length, slot });
+      if (batchSize === 2 && !job.singleSessionFallback && index + 1 < job.plan.sessions.length) {
+        const indices = [index, index + 1];
+        try {
+          const response = await call({ stage: 'batch', plan: job.plan, session_indices: indices,
+            exercise_bindings: exerciseBindings(job), drafts: indices.map(session_index => {
+              const current = job.plan.sessions[session_index];
+              const previous = job.previous?.schedule.find(s => s.week_number === current.week_number && s.day_of_week === current.day_of_week);
+              return { session_index, draft: previous ? job.previous.workouts[previous.workout_index] : null };
+            }) }, response => {
+            if (!Array.isArray(response.sessions) || response.sessions.length !== 2 ||
+              response.sessions.some((session, offset) => session.session_index !== indices[offset] || !session.workout || !session.draft)) {
+              throw Object.assign(new Error('The AI batch was incomplete. Continuing one workout at a time.'), { batchFallback: true, retryable: false });
+            }
+          });
+          job.sessions.push(...response.sessions.map(session => ({ workout: session.workout, draft: session.draft })));
+          await onCheckpoint(job);
+          onProgress({ completed: job.sessions.length, total: job.plan.sessions.length, slot });
+          continue;
+        } catch (error) {
+          if (!error.batchFallback || signal?.aborted) throw error;
+          job.singleSessionFallback = true;
+          await onCheckpoint(job);
+          onProgress({ completed: index, total: job.plan.sessions.length, slot, splittingBatch: true });
+        }
+      }
       const oldSlot = job.previous?.schedule.find(s => s.week_number === slot.week_number && s.day_of_week === slot.day_of_week);
       const response = await call({ stage: 'session', plan: job.plan, session_index: index,
         exercise_bindings: exerciseBindings(job),

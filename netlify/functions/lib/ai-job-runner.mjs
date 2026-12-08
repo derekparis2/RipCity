@@ -64,15 +64,16 @@ export function createJobRunner({ env = process.env, fetcher = fetch, now = Date
           method: 'POST', headers: { Authorization: token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         }));
         const data = await response.json();
-        if (!response.ok) throw Object.assign(new Error(data.error || 'AI generation failed.'), { retryable: data.retryable === true });
+        if (!response.ok) throw Object.assign(new Error(data.error || 'AI generation failed.'), { retryable: data.retryable === true, batchFallback: data.batchFallback === true });
         return data;
       };
       const pauseAndRenew = async ms => { await persist(); await pause(ms); };
       let result;
       if (job.mode === 'program') {
         result = await generation.run(state, { now, pause: pauseAndRenew, request: call,
+          batchSize: env.AI_PROGRAM_BATCH_SIZE === '1' ? 1 : 2,
           onCheckpoint: () => persist(),
-          onProgress: info => { progress = info.retrying
+          onProgress: info => { progress = info.splittingBatch ? `${info.completed}/${info.total} ready. Continuing one workout at a time to preserve the full prescription.` : info.retrying
             ? `${info.completed}/${info.total} ready. ${info.error.message} Retrying in ${info.delayMs / 1000}s.`
             : `${info.completed}/${info.total} workouts ready.`; },
         });

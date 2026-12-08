@@ -22,6 +22,8 @@ RULES FOR EVERY WORKOUT
 - Use the same exercise entry for the same movement throughout.
 - Use consistent exercise names. Reuse matching library exercises; propose
   missing exercises as new library entries.
+- Write a short workout description summarizing its focus and specified effort.
+  Keep the detailed exercise prescription in the blocks, not the description.
 - Put tempo, per-side instructions, substitutions, and tracking details in
   concise coach notes.
 

@@ -123,3 +123,31 @@ require build-only `DEPLOY_URL`/`DEPLOY_PRIME_URL` values. Early origin, auth,
 environment, and claim failures now produce a stage-only log without tokens.
 After deploying this correction, open the existing failed/paused job and Resume;
 there is no need to create another draft or change any credentials.
+
+## Two-workout generation pilot
+
+Background program jobs generate up to two complete workouts per provider
+request, sequentially. A clean 16-session run uses one planning request and
+eight batch requests instead of one planning request and 16 session requests.
+This is fewer generation steps, not a measured wall-clock speed guarantee.
+Provider schema fallback, output generation time, overload and retries can
+still add time or requests. Foreground/older jobs retain the single-session API.
+
+Each batch carries the full prompt, exact requested week/day slots, verified
+exercise choices, and slot-specific revision context. The server validates
+every workout, rejects missing/duplicate/foreign sessions or exercise references,
+normalizes ordering, and shares exercise choices within the batch. Only a fully
+validated batch enters the completed checkpoint. Per-workout limits stay intact.
+
+Malformed, truncated, oversized, or otherwise invalid batches automatically
+switch that job to single-session generation. Existing completed sessions are
+kept; neither half of an invalid batch is accepted. This fallback is checkpointed
+and survives Resume or worker continuation. Quota, permissions, configuration,
+refusals and provider overload do not trigger splitting; existing retry rules apply.
+Batch requests allow 12,000 output tokens and a 60-second provider deadline inside
+the background worker. Batches remain paced at least 15 seconds apart.
+
+No migration or new credentials are required for batching. To opt out, set
+`AI_PROGRAM_BATCH_SIZE=1` on the Netlify Functions context and redeploy. Without
+that override, background jobs use two-workout batches. Test the same 16-session
+prompt in staging, record elapsed time, and compare all prescriptions before release.
