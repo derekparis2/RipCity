@@ -32,6 +32,7 @@
     for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
     for (const input of node('ai-program-days')?.querySelectorAll('input') || []) input.disabled = value;
     node('ai-workout-generate').textContent = value ? 'Drafting…' : programJob ? 'Resume Program' : backgroundJobId && ['failed','paused','queued'].includes(backgroundStatus) ? 'Resume Generation' : result ? 'Revise Draft' : 'Generate Draft';
+    for (const input of node('ai-workout-preview').querySelectorAll('input, textarea, select')) input.disabled = value;
     const stop = node('ai-workout-cancel'); if (stop) stop.hidden = !value || (!controller && !backgroundJobId);
     node('ai-workout-panel').setAttribute('aria-busy', String(value));
   }
@@ -40,41 +41,118 @@
     preview.replaceChildren();
     if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = !programJob && !backgroundJobId; return; }
     const add = (tag, text, parent = preview) => { const element = document.createElement(tag); element.textContent = text; parent.append(element); return element; };
-    function renderWorkout(workout, parent) {
-      add('p', `${workout.focus} · ${workout.estimated_minutes} min`, parent);
-      add('p', workout.description, parent);
-      for (const block of workout.workout_blocks) {
-        add('h5', block.name, parent);
-        const list = add('ul', '', parent);
-        for (const e of block.workout_exercises) add('li', `${e.name}${e.new_exercise ? " [New exercise]" : ""} — ${e.sets} × ${e.reps}${e.rest_time ? ` · Rest ${e.rest_time}` : ''}${e.coach_note ? ` · ${e.coach_note}` : ''}`, list);
-      }
+    // Edit the normalized preview and approval payload together. Library sources
+    // remain unchanged; changing a prescription never creates a new exercise.
+    function field(parent, label, current, raw, key, { max = 120, required = false, numeric = false, min = 1, upper = 10, multiline = false, onChange = null } = {}) {
+      if (!raw) { add('p', `${label}: ${current[key] ?? ''}`, parent); return; }
+      const wrapper = add('label', '', parent); wrapper.className = 'ai-draft-field';
+      add('span', label, wrapper);
+      const input = add(multiline ? 'textarea' : 'input', '', wrapper);
+      input.value = current[key] ?? ''; input.required = required;
+      if (numeric) { input.type = 'number'; input.min = min; input.max = upper; input.step = 1; }
+      else { input.maxLength = max; if (!multiline) input.type = 'text'; }
+      input.addEventListener('input', () => {
+        if (busy) return;
+        const value = numeric ? Number(input.value) : input.value.trim();
+        const invalid = numeric ? !Number.isInteger(value) || value < min || value > upper : value.length > max || required && !value;
+        input.setCustomValidity(invalid ? `Enter ${numeric ? `a whole number from ${min} to ${upper}` : required ? 'a value within the character limit' : 'text within the character limit'}.` : '');
+        if (invalid) return;
+        current[key] = value; raw[key] = value;
+        result.locally_edited = true;
+        onChange?.(value); checkpoint();
+        message('Draft updated. Nothing has been saved or assigned.');
+      });
+    }
+    function renderWorkout(workout, parent, index = null, summary = null) {
+      const raw = index === null ? result.draft : result.draft?.workouts?.[index];
+      const editor = add('div', '', parent); editor.className = 'ai-draft-inline';
+      field(editor, 'Workout title', workout, raw, 'title', { required: true, onChange: value => {
+        if (summary) summary.textContent = `Workout ${index + 1}: ${value}`;
+        for (const slot of preview.querySelectorAll(`[data-draft-workout="${index}"]`)) {
+          slot.textContent = `${dayNames[Number(slot.dataset.day) - 1]} — ${value} (Workout ${index + 1})`;
+        }
+      } });
+      const meta = add('div', '', editor); meta.className = 'ai-draft-prescription';
+      field(meta, 'Focus', workout, raw, 'focus', { required: true });
+      field(meta, 'Minutes', workout, raw, 'estimated_minutes', { numeric: true, required: true, min: 5, upper: 180 });
+      field(editor, 'Description', workout, raw, 'description', { multiline: true, max: 2000 });
+      workout.workout_blocks.forEach((block, blockIndex) => {
+        field(editor, 'Block', block, raw?.blocks?.[blockIndex], 'name', { required: true, max: 80 });
+        for (const [exerciseIndex, exercise] of block.workout_exercises.entries()) {
+          const row = add('div', '', editor); row.className = 'ai-draft-exercise';
+          const source = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
+          const library = typeof exerciseTemplates === 'undefined' ? [] : exerciseTemplates;
+          if (source && library.length) {
+            const label = add('label', '', row); label.className = 'ai-draft-field';
+            add('span', 'Exercise', label);
+            const picker = add('select', '', label);
+            const current = add('option', `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''}`, picker);
+            current.value = ''; current.selected = true;
+            for (const template of library) {
+              if (template.id === exercise.exercise_template_id) continue;
+              const option = add('option', template.name, picker); option.value = template.id;
+            }
+            picker.addEventListener('change', () => {
+              if (busy) return;
+              const template = library.find(item => item.id === picker.value);
+              if (!template) return;
+              const inputChanged = template.input_type !== exercise.input_type;
+              Object.assign(exercise, { exercise_template_id: template.id, requested_name: template.name,
+                name: template.name, input_type: template.input_type, new_exercise: null,
+                description: template.description || '', video_url: template.video_url || '', coach_note: '' });
+              source.template_id = template.id; delete source.new_exercise;
+              source.requested_name = template.name; source.coach_note = '';
+              if (inputChanged) { exercise.reps = ''; source.reps = ''; }
+              result.locally_edited = true; checkpoint(); render();
+              if (index !== null) preview.querySelectorAll('details')[index].open = true;
+              lock(false); message('Exercise changed for this workout. Review its target and add any new coach notes before saving.');
+            });
+          } else add('h5', `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''}`, row);
+          const prescription = add('div', '', row); prescription.className = 'ai-draft-prescription';
+          const rawExercise = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
+          field(prescription, 'Sets', exercise, rawExercise, 'sets', { numeric: true, required: true });
+          field(prescription, 'Reps / duration / distance', exercise, rawExercise, 'reps', { required: true });
+          field(prescription, 'Rest', exercise, rawExercise, 'rest_time', { max: 80 });
+          field(row, 'Coach notes', exercise, rawExercise, 'coach_note', { multiline: true, max: 500 });
+        }
+      });
     }
     if (result.program) {
       const program = result.program;
-      add('h4', program.name);
+      add('h4', 'Program draft');
+      add('p', 'Edit any field below. Changes stay in the draft until you approve and save.');
+      field(preview, 'Program name', program, result.draft, 'name', { required: true });
       add('p', `${program.duration_weeks} weeks · ${program.schedule.length} sessions · ${program.workouts.length} unique workouts`);
-      add('p', program.description);
+      field(preview, 'Program description', program, result.draft, 'description', { multiline: true, max: 2000 });
       for (let week = 1; week <= program.duration_weeks; week++) {
         add('h5', `Week ${week}`);
         const list = add('ul', '');
         for (const slot of program.schedule.filter(s => s.week_number === week)) {
-          add('li', `${dayNames[slot.day_of_week - 1]} — ${program.workouts[slot.workout_index].title} (Workout ${slot.workout_index + 1})`, list);
+          const item = add('li', `${dayNames[slot.day_of_week - 1]} — ${program.workouts[slot.workout_index].title} (Workout ${slot.workout_index + 1})`, list);
+          item.dataset.draftWorkout = String(slot.workout_index); item.dataset.day = String(slot.day_of_week);
         }
       }
       add('h5', 'Review every workout');
       program.workouts.forEach((workout, index) => {
         const details = add('details', '');
-        add('summary', `Workout ${index + 1}: ${workout.title}`, details);
-        renderWorkout(workout, details);
+        const summary = add('summary', `Workout ${index + 1}: ${workout.title}`, details);
+        renderWorkout(workout, details, index, summary);
       });
     } else {
-      add('h4', result.workout.title);
+      add('h4', 'Workout draft');
+      add('p', 'Edit any field below before using the draft.');
       renderWorkout(result.workout, preview);
     }
     node('ai-workout-use').textContent = result.program ? 'Approve & Save Program and Workouts' : 'Use Draft';
     preview.hidden = false;
     node('ai-workout-use').hidden = false;
     node('ai-workout-discard').hidden = false;
+  }
+  function validPreview() {
+    const invalid = Array.from(node('ai-workout-preview').querySelectorAll('input, textarea, select')).find(input => !input.checkValidity());
+    if (!invalid) return true;
+    const details = invalid.closest('details'); if (details) details.open = true;
+    invalid.reportValidity(); message('Correct the draft field before continuing.', true); return false;
   }
   function clearBackground() {
     if (backgroundJobId) window.RipCityAIJobs?.consume(backgroundJobId).catch(() => {});
@@ -85,13 +163,14 @@
       const job = await window.RipCityAIJobs.read(id);
       if (job.facility_id !== workoutCoachAccess.membership.facility_id || job.mode !== mode()) throw new Error('Open this draft in its original facility and draft page.');
       if (job.status === 'consumed') { clearBackground(); checkpoint(); return; }
+      const keepLocalEdits = backgroundJobId === job.id && result?.locally_edited && job.status === 'ready';
       backgroundJobId = job.id; backgroundStatus = job.status; backgroundPrompt = job.input.prompt;
       node('ai-workout-panel').open = true;
       if (job.input.options) {
         node('ai-program-weeks').value = String(job.input.options.weeks);
         for (const input of node('ai-program-days').querySelectorAll('input')) input.checked = job.input.options.days.includes(Number(input.value));
       }
-      if (job.status === 'ready') { result = job.result; programJob = null; node('ai-workout-prompt').value = ''; }
+      if (job.status === 'ready') { if (!keepLocalEdits) result = job.result; programJob = null; node('ai-workout-prompt').value = ''; }
       else node('ai-workout-prompt').value = job.input.prompt;
       render(); lock(['queued','running'].includes(job.status)); checkpoint();
       const progress = node('ai-program-progress');
@@ -131,7 +210,13 @@
     checkpointKey = key; checkpointFailed = false;
     if (window.RipCityAIJobs) {
       const requestedJob = new URLSearchParams(window.location?.search || '').get('ai_job');
-      if (requestedJob) { openBackground(requestedJob); return; }
+      if (requestedJob) {
+        try {
+          const local = JSON.parse(window.sessionStorage.getItem(key) || 'null');
+          if (local?.version === 1 && Date.now() - local.savedAt <= 86400000 && local.backgroundJobId === requestedJob && local.result?.locally_edited && local.result.facility_id === access.membership.facility_id) { result = local.result; backgroundJobId = requestedJob; }
+        } catch {}
+        openBackground(requestedJob); return;
+      }
     }
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(key) || 'null');
@@ -145,7 +230,7 @@
       }
       programJob = saved.programJob || null; result = saved.result || null;
       const requestedJob = saved.backgroundJobId;
-      if (requestedJob && window.RipCityAIJobs) { openBackground(requestedJob); return; }
+      if (requestedJob && window.RipCityAIJobs) { backgroundJobId = requestedJob; openBackground(requestedJob); return; }
       const options = programJob?.options || (result?.program ? {
         weeks: result.program.duration_weeks, days: result.program.days,
       } : null);
@@ -184,6 +269,7 @@
     });
     node('ai-workout-generate').addEventListener('click', async () => {
       if (busy) return;
+      if (!validPreview()) return;
       const prompt = node('ai-workout-prompt').value.trim() || programJob?.prompt || '';
       if (!prompt) { message('Describe the workout or the change you want.', true); return; }
       if (!workoutCoachAccess || editingProgrammingAssignmentId || editingProgramItemId) { message('Open a new workout before generating a draft.', true); return; }
@@ -255,6 +341,7 @@
     });
     node('ai-workout-use').addEventListener('click', async () => {
       if (busy || !result) return;
+      if (!validPreview()) return;
       if (result.facility_id !== workoutCoachAccess?.membership.facility_id || editingProgrammingAssignmentId || editingProgramItemId) { message('Facility or edit context changed. Generate a new draft.', true); return; }
       if (result.program) {
         if (!window.confirm(`Save “${result.program.name}” with ${result.program.workouts.length} workouts and ${result.program.schedule.length} scheduled sessions? New exercises marked in the preview will also be added to the library. Nothing will be assigned.`)) return;
