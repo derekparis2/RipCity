@@ -18,7 +18,7 @@ const reused = onlyExercise(validateDraft(sourceWorkout({ requested_name: 'One-A
 assert.equal(reused.exercise_template_id, row.id, 'narrow spelling aliases reuse a verified local exercise');
 assert.equal(reused.new_exercise, null);
 assert.match(reused.coach_note, /Equipment: dumbbells/);
-assert.equal(reused.sets, 4); assert.equal(reused.reps, '8 per side');
+assert.equal(reused.sets, 4); assert.equal(reused.reps, '8'); assert.equal(reused.is_unilateral, true);
 
 const firstExisting = validateExerciseBindings([{ requested_name: 'Dumbbell Romanian Deadlift', template_id: rdl.id }], library);
 const laterProposal = onlyExercise(validateDraft(sourceWorkout({ requested_name: 'Dumbbell Romanian Deadlift', new_exercise: proposal }), library, firstExisting));

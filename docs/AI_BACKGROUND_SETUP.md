@@ -171,3 +171,11 @@ still apply. Isolated, AI-added rep-reserve sentences on timed exercises are
 removed; mixed instructions that cannot be safely separated are regenerated.
 Explicit coach instructions remain authoritative. These checks run for single
 workouts, program sessions, and batches, before preview/checkpoint acceptance.
+
+## Each-side prescriptions
+
+Apply `supabase/migrations/20261208230000_ai_program_each_side.sql` before
+testing AI program approval with the Each Side toggle. It preserves the existing
+atomic save and authorization checks while storing `is_unilateral` on every
+workout exercise. Legacy targets such as `8 per side` are normalized at preview
+and approval. This does not modify already saved workouts or existing imports.

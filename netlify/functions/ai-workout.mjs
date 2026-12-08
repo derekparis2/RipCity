@@ -70,9 +70,15 @@ export function validateDraft(raw, library, bindings = new Map()) {
         coachNote = text(coachNote, 500, false, `${template.name}: coach note`);
       }
       if (!Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 10) fail('Invalid set count.');
-      return { exercise_template_id: template.id, requested_name: requested, name: template.name, input_type: template.input_type,
+      if (exercise.is_unilateral != null && typeof exercise.is_unilateral !== 'boolean') fail('Invalid each-side setting.');
+      const target = targetText(exercise.reps, 120, true, `${template.name}: reps/target`);
+      const sideSuffix = /(?:(?:^|\s+)(?:per|each)\s+side|\s*\/\s*side)\s*$/i;
+      const isUnilateral = exercise.is_unilateral === true || sideSuffix.test(target) || (exercise.is_unilateral == null && template.is_unilateral === true);
+      const reps = target.replace(sideSuffix, '').trim();
+      if (!reps) fail('An each-side exercise needs a target.');
+      return { is_unilateral: isUnilateral, exercise_template_id: template.id, requested_name: requested, name: template.name, input_type: template.input_type,
         description: template.description || '', video_url: template.video_url || '', exercise_order, new_exercise: newExercise,
-        sets: exercise.sets, reps: targetText(exercise.reps, 120, true, `${template.name}: reps/target`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`).replace(/^(?:rest(?:\s*:\s*|\s+))+/i, '').trim(),
+        sets: exercise.sets, reps, rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`).replace(/^(?:rest(?:\s*:\s*|\s+))+/i, '').trim(),
         coach_note: coachNote };
     });
     return { name, block_order, workout_exercises };
@@ -129,7 +135,7 @@ export function polishGeneratedWorkout(workout, prompt) {
 function revisionPayload(workout) {
   return { title: workout.title, focus: workout.focus, description: workout.description,
     estimated_minutes: workout.estimated_minutes, blocks: workout.workout_blocks.map(block => ({ name: block.name,
-      exercises: block.workout_exercises.map(e => ({ requested_name: e.requested_name, ...(e.new_exercise ? { new_exercise: e.new_exercise } : { template_id: e.exercise_template_id }), sets: e.sets,
+      exercises: block.workout_exercises.map(e => ({ requested_name: e.requested_name, ...(e.new_exercise ? { new_exercise: e.new_exercise } : { template_id: e.exercise_template_id }), sets: e.sets, is_unilateral: Boolean(e.is_unilateral),
         reps: e.reps, rest_time: e.rest_time, coach_note: e.coach_note })) })) };
 }
 
@@ -202,7 +208,7 @@ const string = maxLength => ({ type: 'string', maxLength });
 const object = (properties, required) => ({ type: 'object', properties, required });
 const proposedExerciseSchema = object({ name: string(120), input_type: { type: 'string', enum: ['weight_reps','band_color','completion','time','distance','custom'] },
   description: string(1000), equipment: string(120), category: string(80) }, ['name','input_type']);
-const exerciseSchema = object({ requested_name: string(120), template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
+const exerciseSchema = object({ is_unilateral: { type: 'boolean' }, requested_name: string(120), template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
   sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), rest_time: string(80), coach_note: string(500) }, ['requested_name','sets','reps']);
 // Source fields are mutually exclusive, including when the provider emits nulls.
 // Keep the full server-side checks even if a model needs JSON-only fallback.
@@ -277,7 +283,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         if (program && (!program.enabled || program.module_overrides?.workouts === false)) fail('Workouts are disabled for this program.', 403);
       }
       // Template RLS also checks active access/support expiry. Never send member records.
-      const library = await read(`/rest/v1/exercise_templates?select=id,name,input_type,description,video_url,equipment,category&facility_id=eq.${body.facility_id}&active=eq.true&order=name&limit=301`);
+      const library = await read(`/rest/v1/exercise_templates?select=id,name,input_type,description,video_url,equipment,category,is_unilateral&facility_id=eq.${body.facility_id}&active=eq.true&order=name&limit=301`);
       if (library.length > 300) fail('This preview supports libraries of up to 300 exercises.');
       let plan = null;
       let session = null;
@@ -314,6 +320,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         ? ` Write the program description in 1-2 short, coach-facing sentences about its stated goal and overall progression. Do not paste session briefs, exercise lists, the full schedule, or setup instructions into the description. Do not claim training benefits that were not requested.`
         : ` Write each workout description in 1-2 short, coach-facing sentences: summarize the training focus and the important session-level effort, format, or progression specified by the coach. Aim for roughly 200-350 characters, without padding. Preserve an explicitly supplied description instead of rewriting it. Never paste the block/exercise list or duplicate sets, reps, and rest prescriptions in the description; those belong in the exercise fields. Keep equipment and technique details in concise exercise notes. Include a requested session-wide effort target, using plain language such as "leave about 3 reps in reserve" only when that target was specified. Do not invent effort targets or benefits. Do not describe the AI process, fidelity, or assumptions with filler like "preserved exactly", "preserves the requested structure", "session assumes", or "AI Reliability Test program". If a real assumption needs coach review, state it once briefly in notes. Meaningful session-level constraints must still be preserved; do not drop prescription details just to shorten prose.`;
       if (!isProgram || stage !== 'plan') instruction += ` Rest_time contains only the rest duration and placement (for example "60 seconds after both sides"), without a leading "Rest" label. Only suggest equipment in the coach's available-equipment list; a generic library entry listing alternatives does not authorize unavailable alternatives. Choose the available option explicitly in notes. Apply reps-in-reserve only to appropriate repetition-based working sets, not timed marching, warm-ups, or holds, unless the coach explicitly supplied that instruction for them. A session brief is planning data, not an explicitly supplied workout description: never copy the exercise list from a brief into the description. Use a short description even when the brief is detailed.`;
+      if (!isProgram || stage !== 'plan') instruction += ` Set is_unilateral:true when the prescribed target is per side or each side. Keep reps as the target for ONE side, without appending "per side". Set is_unilateral:false for bilateral work. Preserve an existing each-side setting when revising. Do not confuse "each direction" with "each side".`;
       const providerBindings = [...bindings.values()].map(entry => ({ requested_name: entry.requested_name,
         ...(entry.new_exercise ? { new_exercise: entry.new_exercise } : { template_id: `exercise_${library.findIndex(row => row.id === entry.exercise_template_id) + 1}` }) }));
       const allowedReferences = library.flatMap((entry, index) => [entry.id, `exercise_${index + 1}`]);
@@ -323,7 +330,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         items: object({ session_index: { type: 'integer', enum: body.session_indices || [] }, workout: responseWorkoutSchema }, ['session_index','workout']) } }, ['sessions']);
       const generationBody = { systemInstruction: { parts: [{ text: instruction }] },
           contents: [{ role: 'user', parts: [{ text: JSON.stringify({ request: prompt, group: group?.name, options: isProgram ? body.options : undefined, plan: plan ? { name: plan.name, description: plan.description } : undefined, session, sessions: batchSlots || undefined,
-            library: library.map(({ name, input_type, equipment, category }, index) => ({ id: `exercise_${index + 1}`, name, input_type, equipment, category })), exercise_bindings: providerBindings, previous }) }] }],
+            library: library.map(({ name, input_type, equipment, category, is_unilateral }, index) => ({ id: `exercise_${index + 1}`, name, input_type, equipment, category, is_unilateral })), exercise_bindings: providerBindings, previous }) }] }],
           generationConfig: { responseMimeType: 'application/json',
             ...((!isProgram || stage !== 'complete') ? { responseJsonSchema: { anyOf: [isProgram && stage === 'plan' ? planSchema : isBatch ? batchSchema : responseWorkoutSchema, explanationSchema] } } : {}), maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : isBatch ? (batchSlots.length > 2 ? 16000 : 12000) : 8000 } };
       const providerSignal = AbortSignal.timeout(isBatch ? 60000 : isProgram ? 40000 : 25000);

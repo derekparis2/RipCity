@@ -83,7 +83,8 @@ for (const [index, workout] of completed.program.workouts.entries()) {
   const exercise = workout.workout_blocks[0].workout_exercises[0];
   assert.equal(exercise.exercise_template_id, row.id, 'library alias normalization remains consistent inside and across batches');
   assert.equal(exercise.sets, [3,3,4,2][Math.floor(index / 4)]);
-  assert.equal(exercise.reps, `${[8,10,8,8][Math.floor(index / 4)]} per side`);
+  assert.equal(exercise.reps, `${[8,10,8,8][Math.floor(index / 4)]}`);
+  assert.equal(exercise.is_unilateral, true, 'per-side target is stored as the each-side flag');
 }
 for (const fault of ['missing','duplicate','null-item','foreign','oversized','cutoff','malformed','description','equipment']) {
   const scenario = fixture({ fault });
