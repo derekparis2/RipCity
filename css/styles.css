@@ -11495,3 +11495,33 @@ html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mo
 .program-launch-week p { font-size:13px; overflow-wrap:anywhere; }
 [data-program-launch-preview] details { margin-block:12px; }
 [data-program-launch-preview] summary { cursor:pointer; padding:10px 0; }
+
+/* Member workout completion: distinguish a finished session from a scheduled one. */
+.future-calendar-finished,
+.workout-finished-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 5px;
+  border: 1px solid rgba(126, 231, 135, 0.6);
+  border-radius: 6px;
+  background: rgba(126, 231, 135, 0.14);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.calendar-finished-short { display: none; }
+.future-calendar-cell.is-workout-finished { box-shadow: inset 0 0 0 1px var(--success); }
+.compact-workout-row.is-finished { border-color: var(--success); }
+.workout-finished-badge { margin: 0 0 6px; font-size: 12px; }
+@media (max-width: 640px) {
+  .future-calendar-finished { padding: 2px 3px; font-size: 9px; gap: 2px; }
+  .calendar-finished-full { display: none; }
+  .calendar-finished-short { display: inline; }
+}
+
+.future-calendar-finished > [aria-hidden="true"] { font-size: 12px; line-height: 1; }
+.workout-finished-badge > [aria-hidden="true"] { font-size: 14px; line-height: 1; }

@@ -5,3 +5,5 @@
 .ai-job-notice a { color: inherit; text-decoration: underline; }
 .ai-job-notice button { float: right; color: inherit; background: transparent; border: 0; cursor: pointer; text-decoration: underline; }
 .ai-job-notice progress { display: block; width: 100%; height: 10px; margin-top: 12px; }
+.ai-job-notice .ai-job-toggle { float: none; min-height: 36px; padding: 6px 12px; margin-top: 10px; border: 1px solid var(--border, #555); border-radius: 8px; text-decoration: none; font-weight: 700; }
+.ai-job-notice .ai-job-toggle:disabled { opacity: 0.6; cursor: wait; }

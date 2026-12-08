@@ -13,23 +13,25 @@ const jobs = [
   { id: 'failed-job', facility_id: 'facility-1', mode: 'workout', status: 'failed', unread: true },
   { id: 'running-job', facility_id: 'facility-1', mode: 'program', status: 'running', completed: 3, total: 16 },
 ];
-const dispatches = []; let rpcCalls = 0;
+const dispatches = []; const actions = []; let rpcCalls = 0; let rejectPause = false;
 const context = vm.createContext({
   window: { location: { href: 'https://preview.netlify.app/coach-dashboard.html' }, crypto: { randomUUID: () => 'new-job' } },
   document: { body: element('body'), getElementById: id => nodes.get(id), createElement: element, addEventListener() {} },
   AbortSignal, URL, setInterval() {},
   db: { auth: { getSession: async () => ({ data: { session } }) }, rpc: async (_name, args) => {
-    rpcCalls++;
+    rpcCalls++; actions.push(args);
+    if (args.p_action === 'pause' && rejectPause) return { error: { message: 'Current facility staff access is required.' } };
+    if (args.p_action === 'pause') { const job = jobs.find(job => job.id === args.p_job_id); job.status = 'paused'; job.unread = true; }
     if (args.p_action === 'list') return { data: jobs };
     if (args.p_action === 'ack') jobs.find(job => job.id === args.p_job_id).unread = false;
     if (args.p_action === 'create') return { data: { id: args.p_job_id } };
-    if (args.p_action === 'enqueue') return { data: { id: args.p_job_id, dispatch: true } };
+    if (args.p_action === 'enqueue') { jobs.find(job => job.id === args.p_job_id).status = 'queued'; return { data: { id: args.p_job_id, dispatch: true } }; }
     return { data: { id: args.p_job_id } };
   } },
   fetch: async (url, options) => {
     if (url.endsWith('ai-generation')) return Response.json({ enabled: true });
     assert.equal(options.headers.Authorization, 'Bearer transient-token');
-    assert.deepEqual(JSON.parse(options.body), { job_id: 'new-job' });
+    assert.ok(['new-job','running-job'].includes(JSON.parse(options.body).job_id));
     dispatches.push(url); return new Response(null, { status: 202 });
   },
 });
@@ -69,6 +71,26 @@ jobs.push({ id: 'legacy-job', facility_id: 'facility-1', mode: 'program', status
 await client.poll();
 const unknown = inbox.children.find(item => item.children[0].textContent === 'Planning schedule');
 assert.equal(unknown.children[2].hidden, true, 'unknown legacy totals never show a bouncing progress bar');
+let runningNotice = inbox.children.find(item => item.children[0].textContent.includes('3/16'));
+let stop = runningNotice.children.find(child => child.textContent === 'Stop');
+assert.ok(stop, 'active jobs have Stop on any coach page');
+rejectPause = true;
+await stop.events.click();
+assert.match(runningNotice.children[0].textContent, /staff access/);
+assert.equal(stop.disabled, false, 'failed controls re-enable and expose their error');
+rejectPause = false;
+await stop.events.click();
+assert.ok(actions.some(action => action.p_action === 'pause' && action.p_job_id === 'running-job'));
+assert.equal(jobs.find(job => job.id === 'running-job').completed, 3);
+await client.poll();
+const pausedNotice = inbox.children.find(item => item.children[0].textContent.includes('paused: 3/16'));
+const resumeButton = pausedNotice.children.find(child => child.textContent === 'Resume');
+assert.ok(resumeButton);
+await resumeButton.events.click();
+await new Promise(resolve => setImmediate(resolve));
+assert.ok(actions.some(action => action.p_action === 'enqueue' && action.p_job_id === 'running-job'));
+assert.equal(jobs.find(job => job.id === 'running-job').completed, 3, 'Resume never resets completed work');
+assert.equal(actions.some(action => action.p_action === 'consume'), false, 'bar controls never discard a draft');
 session = null; await client.poll();
 assert.equal(nodes.has('ai-job-inbox'), false, 'sign-out removes another account’s draft notices');
 const before = rpcCalls;

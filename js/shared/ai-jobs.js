@@ -89,6 +89,27 @@
           progress.value = job.status === 'ready' ? total : Math.min(job.completed || 0, total);
         } else progress.hidden = true; // Unknown totals must not look like measurable progress.
         item.append(progress);
+        if (['queued','running','paused','failed'].includes(job.status)) {
+          const control = document.createElement('button');
+          const isRunning = ['queued','running'].includes(job.status);
+          control.type = 'button'; control.className = 'ai-job-toggle';
+          control.textContent = isRunning ? 'Stop' : 'Resume';
+          control.setAttribute('aria-label', isRunning ? 'Stop AI generation and keep progress' : 'Resume AI generation');
+          control.addEventListener('click', async () => {
+            if (control.disabled) return;
+            control.disabled = true;
+            label.textContent = isRunning ? 'Stopping generation; completed workouts will be kept…' : 'Resuming generation…';
+            try {
+              if (isRunning) await rpc('pause', job.id);
+              else await resume(job.id);
+              await poll();
+            } catch (error) {
+              label.textContent = error.message || 'Could not update generation. Try again.';
+              control.disabled = false;
+            }
+          });
+          item.append(control);
+        }
         if (['ready','failed','paused'].includes(job.status)) {
           const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.textContent = 'Dismiss';
           dismiss.addEventListener('click', async () => { try { await rpc('ack', job.id); item.remove(); } catch { label.textContent = 'Could not dismiss. Try again.'; } });

@@ -48,7 +48,7 @@ function fixture({ failAt, yieldAfter = false, pauseAfter = null, batchSize = 1 
     if (yieldAfter) clock = 601000;
     return Response.json({ session_index: body.session_index, workout: { title: `Session ${body.session_index}` }, draft: { title: `Session ${body.session_index}` } });
   };
-  const run = createJobRunner({ env: { ...env, AI_PROGRAM_BATCH_SIZE: batchSize === 1 ? '1' : undefined }, fetcher, generate, logger: { warn() {}, error() {} }, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
+  const run = createJobRunner({ env: { ...env, AI_PROGRAM_BATCH_SIZE: batchSize === 1 ? '1' : batchSize === 2 ? '2' : undefined }, fetcher, generate, logger: { warn() {}, error() {} }, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
   return { run, steps, writes, get stored() { return stored; }, get dispatches() { return dispatches; }, get generationCalls() { return generationCalls; },
     resume() { stored.status = 'queued'; }, clearFailure() { failAt = undefined; }, resetClock() { yieldAfter = false; } };
 }
@@ -114,3 +114,10 @@ assert.equal(batchedWorker.stored.result.program.workouts.length, 4);
 assert.equal(batchedWorker.generationCalls, 3, 'background worker defaults to one plan plus two batches for four workouts');
 assert.ok(batchedWorker.writes.some(write => write.checkpoint.sessions.length === 2));
 console.log('Background batching publishes the complete preview and checkpoints each accepted pair');
+
+const fourWorker = fixture({ batchSize: 4 });
+await fourWorker.run(makeRequest());
+assert.equal(fourWorker.stored.status, 'ready');
+assert.equal(fourWorker.stored.result.program.workouts.length, 4);
+assert.equal(fourWorker.generationCalls, 2, 'default worker generates four workouts in one batch after planning');
+console.log('Four-workout background default and two-workout override passed');

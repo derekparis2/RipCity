@@ -76,8 +76,8 @@
       const index = job.sessions.length;
       const slot = job.plan.sessions[index];
       onProgress({ completed: index, total: job.plan.sessions.length, slot });
-      if (batchSize === 2 && !job.singleSessionFallback && index + 1 < job.plan.sessions.length) {
-        const indices = [index, index + 1];
+      if ([2,4].includes(batchSize) && !job.singleSessionFallback && index + 1 < job.plan.sessions.length) {
+        const indices = Array.from({ length: Math.min(batchSize, job.plan.sessions.length - index) }, (_, offset) => index + offset);
         try {
           const response = await call({ stage: 'batch', plan: job.plan, session_indices: indices,
             exercise_bindings: exerciseBindings(job), drafts: indices.map(session_index => {
@@ -85,7 +85,7 @@
               const previous = job.previous?.schedule.find(s => s.week_number === current.week_number && s.day_of_week === current.day_of_week);
               return { session_index, draft: previous ? job.previous.workouts[previous.workout_index] : null };
             }) }, response => {
-            if (!Array.isArray(response.sessions) || response.sessions.length !== 2 ||
+            if (!Array.isArray(response.sessions) || response.sessions.length !== indices.length ||
               response.sessions.some((session, offset) => session.session_index !== indices[offset] || !session.workout || !session.draft)) {
               throw Object.assign(new Error('The AI batch was incomplete. Continuing one workout at a time.'), { batchFallback: true, retryable: false });
             }

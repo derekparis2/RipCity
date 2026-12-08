@@ -13,8 +13,10 @@ const plan = { name: 'Batch reliability', description: 'Coach review', sessions:
 const env = { AI_WORKOUT_ENABLED: 'true', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-model',
   AI_SUPABASE_URL: 'https://xjgmjliqqkhfnqphigbk.supabase.co', AI_SUPABASE_PUBLISHABLE_KEY: 'public', AI_WORKOUT_ALLOWED_PROFILE_IDS: 'coach' };
 const prompt = 'Available equipment: Dumbbells, bench, bands, bodyweight\nAll original weekly instructions stay authoritative.';
-function fixture({ fault, at = 2 } = {}) {
-  const job = createJob({ prompt, options, facilityId: facility });
+function fixture({ fault, at = 2, batchSize = 2, weeks = 4, days = [1,2,4,5] } = {}) {
+  const scenarioOptions = { weeks, days };
+  const programPlan = { ...plan, sessions: Array.from({ length: weeks }, (_, w) => days.map(day_of_week => ({ week_number: w+1, day_of_week, title: "Strength", brief: "Keep exact dose" }))).flat() };
+  const job = createJob({ prompt, options: scenarioOptions, facilityId: facility });
   const calls = []; const checkpoints = []; let active; let failed = false; let clock = 0;
   const workout = index => ({ title: 'Upper', focus: 'Strength', description: 'Controlled rowing.', estimated_minutes: 30,
     blocks: [{ name: 'Main', exercises: [{ requested_name: 'One-Arm Dumbbell Row',
@@ -36,14 +38,15 @@ function fixture({ fault, at = 2 } = {}) {
     const context = JSON.parse(providerBody.contents[0].parts[0].text);
     assert.equal(context.request, prompt, 'every batch retains the full original prompt');
     let result;
-    if (active.stage === 'plan') result = plan;
+    if (active.stage === 'plan') result = programPlan;
     else if (active.stage === 'batch') {
       assert.deepEqual(context.sessions.map(s => s.session_index), Array.from(active.session_indices));
-      assert.equal(providerBody.generationConfig.maxOutputTokens, 12000);
+      assert.equal(providerBody.generationConfig.maxOutputTokens, active.session_indices.length > 2 ? 16000 : 12000);
       result = { sessions: active.session_indices.map(session_index => ({ session_index, workout: workout(session_index) })).reverse() };
       if (!failed && active.session_indices[0] === at && fault) {
         failed = true;
         if (fault === 'overload' || fault === 'quota') return Response.json({ error: { status: fault === 'overload' ? 'UNAVAILABLE' : 'RESOURCE_EXHAUSTED', message: fault } }, { status: fault === 'overload' ? 503 : 429 });
+        if (fault === 'timeout') throw new DOMException('Provider deadline', 'TimeoutError');
         if (fault === 'cutoff') return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] });
         if (fault === 'malformed') return Response.json({ candidates: [{ content: { parts: [{ text: '{' }] } }] });
         if (fault === 'description') result.sessions[1].workout.description = 'Block A: Rows, 3 sets of 8. Block B: More rows, rest 60 seconds.';
@@ -57,7 +60,7 @@ function fixture({ fault, at = 2 } = {}) {
     } else result = workout(active.session_index);
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] });
   } });
-  const controls = { batchSize: 2, now: () => clock, pause: async ms => { clock += ms; },
+  const controls = { batchSize, now: () => clock, pause: async ms => { clock += ms; },
     onCheckpoint: async state => { checkpoints.push(JSON.parse(JSON.stringify(state))); },
     request: async body => {
       active = body;
@@ -103,3 +106,34 @@ await run(quota.job, quota.controls);
 assert.equal(quota.calls.filter(call => call.stage === 'plan').length, 1);
 assert.equal(quota.calls.filter(call => call.stage === 'batch' && call.session_indices[0] === 0).length, 1, 'resume never repeats a completed batch');
 console.log('16 workouts in nine generation requests; exact doses, batch checkpoints, ordering, safe split, library isolation, quota and overload recovery passed');
+
+const four = fixture({ batchSize: 4 });
+const fourResult = await run(four.job, four.controls);
+assert.equal(four.calls.length, 5, 'four-workout batches use one plan plus four batches for 16 sessions');
+assert.deepEqual(four.checkpoints.map(state => state.sessions.length), [0,4,8,12,16]);
+assert.equal(fourResult.program.workouts.length, 16);
+for (const fault of ['missing','duplicate','foreign','oversized','cutoff','malformed','timeout']) {
+  const scenario = fixture({ batchSize: 4, fault, at: 4 });
+  const result = await run(scenario.job, scenario.controls);
+  assert.equal(result.program.workouts.length, 16);
+  assert.equal(scenario.job.singleSessionFallback, true);
+  assert.deepEqual(scenario.calls.filter(call => call.stage === 'batch').map(call => call.session_indices), [[0,1,2,3],[4,5,6,7]]);
+  assert.deepEqual(scenario.calls.filter(call => call.stage === 'session').map(call => call.session_index), Array.from({ length: 12 }, (_, i) => i+4));
+}
+const tail = fixture({ batchSize: 4, weeks: 1, days: [1,2,4] });
+const tailResult = await run(tail.job, tail.controls);
+assert.equal(tailResult.program.workouts.length, 3);
+assert.equal(tail.calls.length, 2, 'a final partial batch requests exactly the remaining sessions');
+assert.deepEqual(tail.calls[1].session_indices, [0,1,2]);
+const fourQuota = fixture({ batchSize: 4, fault: 'quota', at: 4 });
+await assert.rejects(() => run(fourQuota.job, fourQuota.controls), /quota/);
+assert.equal(fourQuota.job.sessions.length, 4);
+const restoredFour = JSON.parse(JSON.stringify(fourQuota.job));
+await run(restoredFour, fourQuota.controls);
+assert.equal(restoredFour.sessions.length, 16);
+assert.equal(fourQuota.calls.filter(call => call.stage === 'batch' && call.session_indices[0] === 0).length, 1);
+console.log('Four-workout batches: five requests, partial tails, checkpoint restoration and safe timeout/validation splitting passed');
+const fourOverload = fixture({ batchSize: 4, fault: 'overload', at: 4 });
+await run(fourOverload.job, fourOverload.controls);
+assert.equal(fourOverload.job.singleSessionFallback, undefined, 'high-demand 503 never triggers single-workout fallback');
+assert.equal(fourOverload.calls.length, 6);

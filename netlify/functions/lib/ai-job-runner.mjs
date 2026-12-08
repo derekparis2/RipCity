@@ -71,7 +71,7 @@ export function createJobRunner({ env = process.env, fetcher = fetch, now = Date
       let result;
       if (job.mode === 'program') {
         result = await generation.run(state, { now, pause: pauseAndRenew, request: call,
-          batchSize: env.AI_PROGRAM_BATCH_SIZE === '1' ? 1 : 2,
+          batchSize: env.AI_PROGRAM_BATCH_SIZE === '1' ? 1 : env.AI_PROGRAM_BATCH_SIZE === '2' ? 2 : 4,
           onCheckpoint: () => persist(),
           onProgress: info => { progress = info.splittingBatch ? `${info.completed}/${info.total} ready. Continuing one workout at a time to preserve the full prescription.` : info.retrying
             ? `${info.completed}/${info.total} ready. ${info.error.message} Retrying in ${info.delayMs / 1000}s.`
