@@ -1,5 +1,8 @@
 # AI workout drafts: staging preview
 
+For the copyable workout and program prescription structure, see
+[OneBetter program prompt format](AI_COACH_PROMPT_GUIDE.md).
+
 Branch: `derek/AI-workout`. The program-save extension requires migration
 `20261206120000_save_ai_program_drafts.sql` before approving a full program.
 No new subscription or paid AI call is required to deploy this disabled preview. Gemini is the initial provider;
