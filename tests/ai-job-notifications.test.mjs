@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const nodes = new Map();
 const element = tag => ({ tag, children: [], events: {}, hidden: false,
-  setAttribute() {}, append(...children) { this.children.push(...children); for (const child of children) if (child.id) nodes.set(child.id, child); },
+  setAttribute() {}, removeAttribute() {}, append(...children) { this.children.push(...children); for (const child of children) if (child.id) nodes.set(child.id, child); },
   replaceChildren() { this.children = []; }, addEventListener(name, fn) { this.events[name] = fn; },
   remove() { if (this.id) nodes.delete(this.id); this.removed = true; },
 });
@@ -48,7 +48,10 @@ assert.match(programLink, /view=programs/);
 assert.equal(inbox.children[1].children[0].textContent, 'AI generation needs attention');
 assert.match(inbox.children[1].children[1].href, /coach-workouts.html/);
 assert.match(inbox.children[2].children[0].textContent, /3\/16/);
-await inbox.children[0].children[2].events.click();
+assert.equal(inbox.children[0].children[2].tag, 'progress');
+assert.equal(inbox.children[2].children[2].max, 16);
+assert.equal(inbox.children[2].children[2].value, 3);
+await inbox.children[0].children[3].events.click();
 await client.poll();
 assert.equal(inbox.children.length, 2, 'acknowledgement persists across subsequent polls');
 assert.ok(updated >= 2);

@@ -79,6 +79,14 @@
           : job.status === 'paused' ? 'AI generation paused' : `AI generating${job.total ? `: ${job.completed}/${job.total} workouts` : '…'}`;
         const link = document.createElement('a'); link.href = jobLink(job); link.textContent = job.status === 'ready' ? 'Review draft' : 'Open AI draft';
         item.append(label, link);
+        const progress = document.createElement('progress');
+        progress.setAttribute('aria-label', 'AI draft generation progress');
+        const total = job.total || (job.mode === 'workout' ? 1 : 0);
+        if (total) {
+          progress.max = total;
+          progress.value = job.status === 'ready' ? total : Math.min(job.completed || 0, total);
+        } else progress.removeAttribute('value');
+        item.append(progress);
         if (['ready','failed','paused'].includes(job.status)) {
           const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.textContent = 'Dismiss';
           dismiss.addEventListener('click', async () => { try { await rpc('ack', job.id); item.remove(); } catch { label.textContent = 'Could not dismiss. Try again.'; } });

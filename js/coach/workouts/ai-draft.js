@@ -95,7 +95,7 @@
       else node('ai-workout-prompt').value = job.input.prompt;
       render(); lock(['queued','running'].includes(job.status)); checkpoint();
       const progress = node('ai-program-progress');
-      if (progress && job.mode === 'program') { progress.hidden = false; progress.max = job.input.options.weeks * job.input.options.days.length; progress.value = job.status === 'ready' ? progress.max : job.completed; }
+      if (progress) { progress.hidden = false; progress.max = job.mode === 'program' ? job.input.options.weeks * job.input.options.days.length : 1; progress.value = job.status === 'ready' ? progress.max : job.completed; }
       message(job.status === 'ready' ? 'Your AI draft is ready. Review every workout before approving. Nothing has been assigned.'
         : job.message || 'Generating in the background. You can use another page.');
       window.RipCityAIJobs.acknowledge(id).catch(() => {});
@@ -194,6 +194,12 @@
       if (mode() === 'program' && (!Number.isInteger(options.weeks) || options.weeks < 1 || options.weeks > 8 || !options.days.length || options.weeks * options.days.length > 32)) {
         message('Choose 1–8 weeks and training days, up to 32 total sessions.', true); return;
       }
+      const progressBar = node('ai-program-progress');
+      if (progressBar) {
+        progressBar.hidden = false;
+        progressBar.max = options ? options.weeks * options.days.length : 1;
+        if (!programJob && (!backgroundJobId || backgroundStatus === 'ready' || prompt !== backgroundPrompt)) progressBar.value = 0;
+      }
       controller = new AbortController();
       lock(true); message('Creating a draft for your review…');
       try {
@@ -240,7 +246,9 @@
           onRetry: ({ delayMs, attempt, maxRetries, error }) => message(`${error?.message || "Temporary interruption."} Retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…`) });
         if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
-        render(); node('ai-workout-prompt').value = ''; checkpoint();
+        render(); node('ai-workout-prompt').value = '';
+        if (progressBar) progressBar.value = progressBar.max;
+        checkpoint();
         message(result.program ? 'Review the entire schedule and each workout. Request changes or explicitly approve saving. Nothing is saved or assigned yet.' : 'Review the draft below. Request changes, or choose Use Draft. Nothing is saved yet.');
       } catch (error) { message(error.name === 'AbortError' ? 'Generation stopped. Completed sessions are kept in this tab; choose Resume Program to continue.' : error.name === 'TimeoutError' ? 'Generation timed out. Completed sessions are kept; resume to retry.' : error.message, true); }
       finally { checkpoint(); controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(Boolean(backgroundJobId && ['queued','running'].includes(backgroundStatus))); }
