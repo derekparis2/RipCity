@@ -4,18 +4,35 @@ import '../../../js/coach/workouts/ai-program-generation.js';
 const generation = globalThis.RipCityAIProgramGeneration;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+export function isTrustedJobOrigin(origin, env) {
+  const url = new URL(origin);
+  const mainOrigins = ['https://onebetterperformance.com','https://www.onebetterperformance.com',
+    'https://rip-city-training.netlify.app','https://onebetterperformance-staging.netlify.app', env.URL]
+    .filter(Boolean).map(value => { try { return new URL(value).origin; } catch { return ''; } });
+  if (mainOrigins.includes(url.origin)) return true;
+  // SITE_NAME and URL exist at function runtime. DEPLOY_URL/DEPLOY_PRIME_URL
+  // are build-only and cannot authorize a running Deploy Preview worker.
+  if (url.protocol !== 'https:' || url.port) return false;
+  for (const site of new Set(['onebetterperformance-staging', env.SITE_NAME].filter(Boolean))) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(site)) continue;
+    const suffix = `--${site}.netlify.app`;
+    if (url.hostname.endsWith(suffix) && /^(deploy-preview-\d+|[a-f0-9]{24})$/.test(url.hostname.slice(0, -suffix.length))) return true;
+  }
+  return false;
+}
+
 export function createJobRunner({ env = process.env, fetcher = fetch, now = Date.now, pause = delay,
-  generate = createHandler({ env, fetcher }), workerId = randomUUID } = {}) {
+  generate = createHandler({ env, fetcher }), workerId = randomUUID, logger = console } = {}) {
   return async request => {
     const token = request.headers.get('authorization');
     const origin = new URL(request.url).origin;
-    const trustedOrigins = ['https://onebetterperformance.com','https://www.onebetterperformance.com',
-      'https://rip-city-training.netlify.app','https://onebetterperformance-staging.netlify.app',
-      env.URL, env.DEPLOY_URL, env.DEPLOY_PRIME_URL].filter(Boolean).map(value => { try { return new URL(value).origin; } catch { return ''; } });
-    if (!trustedOrigins.includes(origin)) return;
+    if (!isTrustedJobOrigin(origin, env)) { logger.warn('AI background startup rejected', { stage: 'origin' }); return; }
     const project = ['onebetterperformance.com','www.onebetterperformance.com','rip-city-training.netlify.app']
       .includes(new URL(request.url).hostname) ? 'fdzmfohcuratbuitkwoy' : 'xjgmjliqqkhfnqphigbk';
-    if (!/^Bearer \S+$/.test(token || '') || env.AI_SUPABASE_URL !== `https://${project}.supabase.co` || !env.AI_SUPABASE_PUBLISHABLE_KEY) return;
+    if (!/^Bearer \S+$/.test(token || '')) { logger.warn('AI background startup rejected', { stage: 'authentication' }); return; }
+    if (env.AI_SUPABASE_URL !== `https://${project}.supabase.co` || !env.AI_SUPABASE_PUBLISHABLE_KEY) {
+      logger.warn('AI background startup rejected', { stage: 'environment' }); return;
+    }
     let body;
     try { const raw = await request.text(); if (raw.length > 2000) return; body = JSON.parse(raw); } catch { return; }
     if (!/^[0-9a-f-]{36}$/i.test(body.job_id || '')) return;
@@ -30,7 +47,7 @@ export function createJobRunner({ env = process.env, fetcher = fetch, now = Date
       return response.json();
     };
     let job;
-    try { job = await rpc('claim'); } catch { return; }
+    try { job = await rpc('claim'); } catch { logger.error('AI background startup failed', { stage: 'claim' }); return; }
     if (!job) return; // Duplicate delivery or an already finished job.
     let state = job.checkpoint?.prompt ? job.checkpoint : generation.createJob({
       prompt: job.input.prompt, options: job.input.options, facilityId: job.facility_id, previous: job.input.draft || null,

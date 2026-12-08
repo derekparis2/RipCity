@@ -1,4 +1,4 @@
--- STAGING ONLY, after 20261207220000_ai_generation_jobs.sql. All fixtures roll back.
+-- STAGING ONLY, after 20261207220000_ai_generation_jobs.sql and 20261207230000_ai_job_progress_totals.sql. All fixtures roll back.
 begin;
 do $$
 declare
@@ -29,6 +29,7 @@ begin
   if not denied then raise exception 'Cross-facility job accepted'; end if;
   perform public.ai_generation_job('create',job_id,facility,payload);
   perform public.ai_generation_job('create',job_id,facility,payload);
+  if not exists(select 1 from jsonb_array_elements(public.ai_generation_job('list')) item where item->>'id'=job_id::text and (item->>'total')::integer=2 and item->>'phase'='queued') then raise exception 'Queued job is missing its selected session total'; end if;
   if (select count(*) from app_private.ai_generation_jobs where id=job_id)<>1 then raise exception 'Duplicate job created'; end if;
   result:=public.ai_generation_job('claim',job_id,null,'{}',lease);
   if result is null then raise exception 'Worker could not claim'; end if;

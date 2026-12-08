@@ -8,7 +8,7 @@ foreground generation and same-tab session checkpoints remain in use.
 ## Setup order
 
 1. Apply `supabase/migrations/20261207220000_ai_generation_jobs.sql` to **staging**.
-2. Run `sql/diagnostics/test_ai_generation_jobs.sql` in staging. It uses only
+2. Apply `supabase/migrations/20261207230000_ai_job_progress_totals.sql` so queued/planning notices know the selected total. Then run `sql/diagnostics/test_ai_generation_jobs.sql` in staging. It uses only
    fake test accounts/facilities and rolls back all changes. It requires the
    existing `rcadmin@example.com`, `rcathlete@example.com`, Rip City facility,
    and another active fake facility. Codex has not executed this SQL remotely.
@@ -114,3 +114,12 @@ a generic library entry. Workout titles receive one canonical week/day prefix.
 This change needs no additional migration beyond the background jobs migration.
 
 The full 16-workout test prompt is a temporary QA artifact outside the repository.
+
+## Deploy Preview startup correction
+
+The worker authorizes the main site and this project's recognized preview/
+immutable-deploy hostnames using runtime `URL` and `SITE_NAME`. It does not
+require build-only `DEPLOY_URL`/`DEPLOY_PRIME_URL` values. Early origin, auth,
+environment, and claim failures now produce a stage-only log without tokens.
+After deploying this correction, open the existing failed/paused job and Resume;
+there is no need to create another draft or change any credentials.

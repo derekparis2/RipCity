@@ -75,17 +75,19 @@
       for (const job of visible.slice(0, 4)) {
         const item = document.createElement('div'); item.className = 'ai-job-notice';
         const label = document.createElement('p'); label.setAttribute('role', 'status');
+        const total = job.total || (job.mode === 'workout' ? 1 : 0);
+        const count = total ? `: ${Math.min(job.completed || 0, total)}/${total} workouts` : '';
         label.textContent = job.status === 'ready' ? 'AI draft ready to review' : job.status === 'failed' ? 'AI generation needs attention'
-          : job.status === 'paused' ? 'AI generation paused' : `AI generating${job.total ? `: ${job.completed}/${job.total} workouts` : '…'}`;
+          : job.status === 'paused' ? `AI generation paused${count}` : job.phase === 'queued' ? `AI queued${count}`
+          : job.phase === 'planning' || !total ? `Planning schedule${count}` : `AI generating${count}`;
         const link = document.createElement('a'); link.href = jobLink(job); link.textContent = job.status === 'ready' ? 'Review draft' : 'Open AI draft';
         item.append(label, link);
         const progress = document.createElement('progress');
         progress.setAttribute('aria-label', 'AI draft generation progress');
-        const total = job.total || (job.mode === 'workout' ? 1 : 0);
         if (total) {
           progress.max = total;
           progress.value = job.status === 'ready' ? total : Math.min(job.completed || 0, total);
-        } else progress.removeAttribute('value');
+        } else progress.hidden = true; // Unknown totals must not look like measurable progress.
         item.append(progress);
         if (['ready','failed','paused'].includes(job.status)) {
           const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.textContent = 'Dismiss';

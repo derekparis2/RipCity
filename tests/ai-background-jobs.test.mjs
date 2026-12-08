@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { createJobRunner } from '../netlify/functions/lib/ai-job-runner.mjs';
+import { createJobRunner, isTrustedJobOrigin } from '../netlify/functions/lib/ai-job-runner.mjs';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const facility = '22222222-2222-4222-8222-222222222222';
 const env = { AI_BACKGROUND_ENABLED: 'true', AI_WORKOUT_ENABLED: 'true', AI_SUPABASE_URL: 'https://xjgmjliqqkhfnqphigbk.supabase.co',
-  AI_SUPABASE_PUBLISHABLE_KEY: 'public', DEPLOY_URL: 'https://preview.netlify.app' };
+  AI_SUPABASE_PUBLISHABLE_KEY: 'public', URL: 'https://onebetterperformance-staging.netlify.app', SITE_NAME: 'onebetterperformance-staging' };
 const plan = { name: 'Background fixture', description: '', sessions: [1,2,4,5].map(day_of_week =>
   ({ week_number: 1, day_of_week, title: 'Strength', brief: 'Rows' })) };
 const input = { mode: 'program', prompt: 'Four sessions', options: { weeks: 1, days: [1,2,4,5] } };
-const makeRequest = (host = 'preview.netlify.app') => new Request(`https://${host}/.netlify/functions/ai-generation-background`, {
+const makeRequest = (host = 'deploy-preview-38--onebetterperformance-staging.netlify.app') => new Request(`https://${host}/.netlify/functions/ai-generation-background`, {
   method: 'POST', headers: { Authorization: 'Bearer transient-jwt' }, body: JSON.stringify({ job_id: id }),
 });
 function fixture({ failAt, yieldAfter = false, pauseAfter = null } = {}) {
@@ -44,7 +44,7 @@ function fixture({ failAt, yieldAfter = false, pauseAfter = null } = {}) {
     if (yieldAfter) clock = 601000;
     return Response.json({ session_index: body.session_index, workout: { title: `Session ${body.session_index}` }, draft: { title: `Session ${body.session_index}` } });
   };
-  const run = createJobRunner({ env, fetcher, generate, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
+  const run = createJobRunner({ env, fetcher, generate, logger: { warn() {}, error() {} }, pause: async ms => { clock += ms; }, now: () => clock, workerId: () => 'worker' });
   return { run, steps, writes, get stored() { return stored; }, get dispatches() { return dispatches; },
     resume() { stored.status = 'queued'; }, clearFailure() { failAt = undefined; }, resetClock() { yieldAfter = false; } };
 }
@@ -90,3 +90,15 @@ assert.equal(wrongHost.stored.status, 'queued', 'untrusted hosts cannot receive 
 await wrongHost.run(makeRequest('onebetterperformance.com'));
 assert.equal(wrongHost.stored.status, 'queued', 'staging config cannot act on a production hostname');
 console.log('Background completion, checkpoints, explicit resume, duplicate delivery, Pause, continuation, and environment isolation passed');
+
+assert.equal(env.DEPLOY_URL, undefined);
+assert.equal(env.DEPLOY_PRIME_URL, undefined);
+assert.equal(isTrustedJobOrigin('https://deploy-preview-38--onebetterperformance-staging.netlify.app', env), true, 'preview startup works with runtime variables only');
+assert.equal(isTrustedJobOrigin('https://6b175e49b30fe4d6587c6191--onebetterperformance-staging.netlify.app', env), true);
+for (const origin of ['https://deploy-preview-38--another-site.netlify.app',
+  'https://deploy-preview-38--onebetterperformance-staging.netlify.app.evil.example',
+  'http://deploy-preview-38--onebetterperformance-staging.netlify.app',
+  'https://evil--onebetterperformance-staging.netlify.app']) {
+  assert.equal(isTrustedJobOrigin(origin, env), false, 'preview authorization is restricted to this site and recognized deployment formats');
+}
+console.log('Runtime-only preview authorization and lookalike/foreign-origin rejection passed');
