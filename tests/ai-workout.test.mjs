@@ -246,3 +246,28 @@ assert.equal(response.status, 400);
 assert.equal(conflict.retryable, true);
 assert.match(conflict.error, /conflicting library references in block 1, exercise 1/);
 console.log('Exercise source schema excludes mixed sources; invalid references still fail safely and allow retry');
+
+const genericRdl = { ...template, name: 'Romanian Deadlift', equipment: 'Barbell or dumbbells' };
+state.library = [genericRdl];
+state.provider = { ...draft, title: 'Week 1 Monday — Week 1 Monday — Lower Strength', blocks: [{ name: 'Strength', exercises: [{
+  requested_name: 'Dumbbell Romanian Deadlift', new_exercise: { name: 'Dumbbell Romanian Deadlift', input_type: 'weight_reps', equipment: 'Dumbbells' },
+  sets: 3, reps: '8', rest_time: '60 sec', coach_note: 'Controlled hinge',
+}] }] };
+const consistencyRequest = { group_id: null, mode: 'program', stage: 'session', options: { weeks: 1, days: [1] },
+  plan: { name: 'Consistency', sessions: [{ week_number: 1, day_of_week: 1, title: 'Lower Strength', brief: 'Dumbbell hinge' }] }, session_index: 0,
+  exercise_bindings: [{ requested_name: 'Dumbbell Romanian Deadlift', template_id: genericRdl.id }],
+};
+response = await handler(request(consistencyRequest));
+assert.equal(response.status, 200);
+const consistent = await response.json();
+assert.equal(consistent.workout.title, 'Week 1 Monday — Lower Strength');
+assert.equal(consistent.draft.blocks[0].exercises[0].template_id, genericRdl.id);
+assert.equal(consistent.draft.blocks[0].exercises[0].requested_name, 'Dumbbell Romanian Deadlift');
+assert.match(consistent.draft.blocks[0].exercises[0].coach_note, /Equipment: dumbbells/);
+const sent = JSON.parse(JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).contents[0].parts[0].text);
+assert.equal(sent.exercise_bindings[0].template_id, 'exercise_1', 'provider sees a verified short reference');
+const providerCalls = state.calls.filter(call => call.url.includes('generativelanguage')).length;
+response = await handler(request({ ...consistencyRequest, exercise_bindings: [{ requested_name: 'Dumbbell Romanian Deadlift', template_id: group }] }));
+assert.equal(response.status, 400);
+assert.equal(state.calls.filter(call => call.url.includes('generativelanguage')).length, providerCalls, 'foreign binding rejected before provider call');
+console.log('Session endpoint applies verified program choices, preserves equipment, cleans titles and rejects foreign bindings');

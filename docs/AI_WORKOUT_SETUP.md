@@ -1,5 +1,8 @@
 # AI workout drafts: staging preview
 
+For the opt-in durable worker and cross-page notifications, see
+[background AI setup](AI_BACKGROUND_SETUP.md).
+
 For the copyable workout and program prescription structure, see
 [OneBetter program prompt format](AI_COACH_PROMPT_GUIDE.md).
 

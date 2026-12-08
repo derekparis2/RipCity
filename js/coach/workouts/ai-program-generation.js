@@ -26,7 +26,22 @@
   function createJob({ prompt, options, facilityId, previous = null }) {
     return { prompt, options, facilityId, previous, plan: null, sessions: [], lastRequestAt: null };
   }
-  async function run(job, { request, onProgress = () => {}, signal, pause = wait, now = Date.now }) {
+  function exerciseBindings(job) {
+    const bindings = new Map();
+    for (const session of job.sessions) {
+      for (const [blockIndex, block] of (session.draft.blocks || []).entries()) {
+        for (const [exerciseIndex, exercise] of block.exercises.entries()) {
+          const requested = exercise.requested_name || exercise.new_exercise?.name ||
+            session.workout.workout_blocks?.[blockIndex]?.workout_exercises?.[exerciseIndex]?.name;
+          if (!requested || bindings.has(requested.trim().toLowerCase())) continue;
+          bindings.set(requested.trim().toLowerCase(), { requested_name: requested,
+            ...(exercise.new_exercise ? { new_exercise: exercise.new_exercise } : { template_id: exercise.template_id }) });
+        }
+      }
+    }
+    return [...bindings.values()];
+  }
+  async function run(job, { request, onProgress = () => {}, onCheckpoint = async () => {}, signal, pause = wait, now = Date.now }) {
     const budget = { remaining: 6 };
     const call = (body, verify) => retry(async () => {
       signal?.throwIfAborted();
@@ -50,6 +65,7 @@
         if (!response.plan?.sessions?.length) throw Object.assign(new Error('The program plan was incomplete. Try again.'), { retryable: true });
       });
       job.plan = response.plan;
+      await onCheckpoint(job);
     }
     while (job.sessions.length < job.plan.sessions.length) {
       const index = job.sessions.length;
@@ -57,10 +73,12 @@
       onProgress({ completed: index, total: job.plan.sessions.length, slot });
       const oldSlot = job.previous?.schedule.find(s => s.week_number === slot.week_number && s.day_of_week === slot.day_of_week);
       const response = await call({ stage: 'session', plan: job.plan, session_index: index,
+        exercise_bindings: exerciseBindings(job),
         draft: oldSlot ? job.previous.workouts[oldSlot.workout_index] : null }, response => {
         if (!response.workout || !response.draft || response.session_index !== index) throw Object.assign(new Error('The AI returned the wrong session. Resume to retry it.'), { retryable: true });
       });
       job.sessions.push({ workout: response.workout, draft: response.draft });
+      await onCheckpoint(job);
       onProgress({ completed: job.sessions.length, total: job.plan.sessions.length, slot });
     }
     const schedule = job.plan.sessions.map((slot, workout_index) => ({ week_number: slot.week_number, day_of_week: slot.day_of_week, workout_index }));
@@ -70,5 +88,5 @@
       draft: { ...common, workouts: job.sessions.map(s => s.draft) },
       program: { ...common, workouts: job.sessions.map(s => s.workout) } };
   }
-  root.RipCityAIProgramGeneration = { createJob, run, retry };
+  root.RipCityAIProgramGeneration = { createJob, run, retry, exerciseBindings };
 })(typeof window === 'undefined' ? globalThis : window);

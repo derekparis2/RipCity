@@ -11,7 +11,17 @@ const text = (value, max, required = false, field = 'text') => {
   return value.trim();
 };
 const targetText = (value, max, required, field) => text(typeof value === 'number' && Number.isFinite(value) ? String(value) : value, max, required, field);
-export function validateDraft(raw, library) {
+// Narrow spelling aliases only: equipment and movement variants remain distinct.
+export const exerciseNameKey = name => name.toLowerCase().replace(/\bdb\b/g, 'dumbbell')
+  .replace(/\bdumbbells\b/g, 'dumbbell').replace(/\b(?:one|single)[ -]arm\b/g, 'single arm')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+export function sessionTitle(title, week, day) {
+  const prefix = /^week\s+\d+\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b\s*[—–:,\-]?\s*/i;
+  let base = title.trim();
+  while (prefix.test(base)) base = base.replace(prefix, '').trim();
+  return (`Week ${week} ${day}` + (base ? ` — ${base}` : '')).slice(0, 120);
+}
+export function validateDraft(raw, library, bindings = new Map()) {
   const templates = new Map(library.flatMap((row, index) => [[row.id, row], [`exercise_${index + 1}`, row]]));
   const title = text(raw?.title, 120, true, 'workout title');
   const description = text(raw?.description, 2000, false, 'description');
@@ -26,6 +36,7 @@ export function validateDraft(raw, library) {
       if (++count > 30) fail('A draft can contain at most 30 exercises.');
       let template = templates.get(exercise.template_id);
       let newExercise = null;
+      const requestedName = text(exercise.requested_name, 120, false, 'requested exercise name');
       // Gemini may emit both optional fields. A verified local reference wins;
       // never turn an unknown/foreign reference into a newly created exercise.
       if (exercise.template_id && exercise.new_exercise && !template) fail(`AI returned conflicting library references in block ${block_order + 1}, exercise ${exercise_order + 1}. Resume to retry this session; completed sessions are kept.`);
@@ -34,16 +45,33 @@ export function validateDraft(raw, library) {
         newExercise = { name: text(proposal.name, 120, true, 'new exercise name'), input_type: text(proposal.input_type, 30, true, 'new exercise input type'),
           description: text(proposal.description, 1000, false, 'new exercise description'), equipment: text(proposal.equipment, 120, false, 'new exercise equipment'), category: text(proposal.category, 80, false, 'new exercise category') };
         if (!['weight_reps','band_color','completion','time','distance','custom'].includes(newExercise.input_type)) fail('Invalid new exercise input type.');
-        const existing = library.find(row => row.name.trim().toLowerCase() === newExercise.name.toLowerCase());
+        const matches = library.filter(row => exerciseNameKey(row.name) === exerciseNameKey(newExercise.name) && row.input_type === newExercise.input_type);
+        const existing = matches.length === 1 ? matches[0] : library.find(row => row.name.trim().toLowerCase() === newExercise.name.toLowerCase() && row.input_type === newExercise.input_type);
+        if (!existing && library.some(row => exerciseNameKey(row.name) === exerciseNameKey(newExercise.name))) fail(`Choose a verified library entry for ${newExercise.name}; its exercise match or input type is ambiguous.`);
         if (existing) { template = existing; newExercise = null; }
         else template = { ...newExercise, id: null, video_url: '' };
       }
       if (!template) fail(`AI returned an unavailable library reference in block ${block_order + 1}, exercise ${exercise_order + 1}. Resume to retry this session; completed sessions are kept.`);
+      const requested = requestedName || newExercise?.name || template.name;
+      const binding = bindings.get(exerciseNameKey(requested));
+      if (binding) {
+        newExercise = binding.new_exercise;
+        template = binding.new_exercise ? { ...binding.new_exercise, id: null, video_url: '' } : templates.get(binding.exercise_template_id);
+        if (!template) fail('A previously selected program exercise is unavailable. Regenerate the program.');
+      }
+      let coachNote = text(exercise.coach_note, 500, false, `${template.name}: coach note`);
+      const requiredEquipment = exerciseNameKey(requested).match(/\b(dumbbell|barbell|kettlebell)\b/)?.[1];
+      if (requiredEquipment) {
+        const equipment = exerciseNameKey(template.equipment || '');
+        if (/\b(dumbbell|barbell|kettlebell)\b/.test(equipment) && !equipment.includes(requiredEquipment)) fail(`AI selected incompatible equipment for ${requested}. Retry this session.`);
+        if (requestedName && !exerciseNameKey(coachNote).includes(requiredEquipment)) coachNote = `Equipment: ${requiredEquipment}${requiredEquipment === 'dumbbell' || requiredEquipment === 'kettlebell' ? 's' : ''}.${coachNote ? ` ${coachNote}` : ''}`;
+        coachNote = text(coachNote, 500, false, `${template.name}: coach note`);
+      }
       if (!Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 10) fail('Invalid set count.');
-      return { exercise_template_id: template.id, name: template.name, input_type: template.input_type,
+      return { exercise_template_id: template.id, requested_name: requested, name: template.name, input_type: template.input_type,
         description: template.description || '', video_url: template.video_url || '', exercise_order, new_exercise: newExercise,
         sets: exercise.sets, reps: targetText(exercise.reps, 120, true, `${template.name}: reps/target`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`),
-        coach_note: text(exercise.coach_note, 500, false, `${template.name}: coach note`) };
+        coach_note: coachNote };
     });
     return { name, block_order, workout_exercises };
   });
@@ -53,8 +81,24 @@ export function validateDraft(raw, library) {
 function revisionPayload(workout) {
   return { title: workout.title, focus: workout.focus, description: workout.description,
     estimated_minutes: workout.estimated_minutes, blocks: workout.workout_blocks.map(block => ({ name: block.name,
-      exercises: block.workout_exercises.map(e => ({ ...(e.new_exercise ? { new_exercise: e.new_exercise } : { template_id: e.exercise_template_id }), sets: e.sets,
+      exercises: block.workout_exercises.map(e => ({ requested_name: e.requested_name, ...(e.new_exercise ? { new_exercise: e.new_exercise } : { template_id: e.exercise_template_id }), sets: e.sets,
         reps: e.reps, rest_time: e.rest_time, coach_note: e.coach_note })) })) };
+}
+
+export function validateExerciseBindings(raw, library) {
+  if (raw == null) return new Map();
+  if (!Array.isArray(raw) || raw.length > 960) fail('Invalid program exercise choices.');
+  const bindings = new Map();
+  for (const entry of raw) {
+    const requested = text(entry?.requested_name, 120, true, 'program exercise name');
+    // Revalidate every prior source against this facility's current library.
+    const checked = validateDraft({ title: 'Exercise choice', focus: 'Program', estimated_minutes: 5,
+      blocks: [{ name: 'Choice', exercises: [{ ...entry, requested_name: requested, sets: 1, reps: '1', coach_note: '' }] }] }, library)
+      .workout_blocks[0].workout_exercises[0];
+    const key = exerciseNameKey(requested);
+    if (!bindings.has(key)) bindings.set(key, checked);
+  }
+  return bindings;
 }
 
 function validateProgramOptions(options) {
@@ -110,8 +154,8 @@ const string = maxLength => ({ type: 'string', maxLength });
 const object = (properties, required) => ({ type: 'object', properties, required });
 const proposedExerciseSchema = object({ name: string(120), input_type: { type: 'string', enum: ['weight_reps','band_color','completion','time','distance','custom'] },
   description: string(1000), equipment: string(120), category: string(80) }, ['name','input_type']);
-const exerciseSchema = object({ template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
-  sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), rest_time: string(80), coach_note: string(500) }, ['sets','reps']);
+const exerciseSchema = object({ requested_name: string(120), template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
+  sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), rest_time: string(80), coach_note: string(500) }, ['requested_name','sets','reps']);
 // Source fields are mutually exclusive, including when the provider emits nulls.
 // Keep the full server-side checks even if a model needs JSON-only fallback.
 exerciseSchema.anyOf = [
@@ -188,10 +232,12 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
       if (library.length > 300) fail('This preview supports libraries of up to 300 exercises.');
       let plan = null;
       let session = null;
+      let bindings = new Map();
       if (isProgram && stage === 'session') {
         plan = validateProgramPlan(body.plan, body.options);
         if (!Number.isInteger(body.session_index) || body.session_index < 0 || body.session_index >= plan.sessions.length) fail('Invalid session number.');
         session = plan.sessions[body.session_index];
+        bindings = validateExerciseBindings(body.exercise_bindings, library);
       }
       let previous = null;
       if (body.draft) {
@@ -201,12 +247,15 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
       if (isProgram && stage === 'plan') instruction = `Plan a coach-reviewed training program. Return JSON only: {name,description,sessions:[{week_number,day_of_week,title,brief}]}. Extract the program name, shared rules, progression and all week/day sessions faithfully from the request. Include exactly the weeks and days in options (Monday=1, Sunday=7), maximum 32 sessions. If the request explicitly conflicts with those options, return {"error":"Explain which week/day settings to change"}. Each session needs a title and a concise brief identifying its prescription and references to shared rules. Keep each brief under 500 characters; the full original request will be sent again for each workout. Do not generate exercise arrays yet. Never merge separate days or weeks. Do not invent extra training or change time caps. If requested tracking is unsupported by ordinary workout fields, preserve it as coach notes rather than claim to create new app features. When revising, use the original program as context. Never save or assign anything.`;
       else if (isProgram && stage === 'session') instruction += ` Generate ONLY the requested session from the full program, not all sessions. The full original request is authoritative: preserve shared prep, ankle rules, prescribed exercise order, sets, reps, rest, time caps, weekly progression and substitutions for this EXACT week/day. Title must include Week ${session.week_number} and the training day. Do not merge weeks, reuse another week's dose, add extra work or guess athlete loads. Preserve timing, RPE, unilateral instructions and tracking instructions in reps/rest_time/coach_note and description. These are notes, not newly implemented tracking fields. Existing input types are the only logging modes available. Return ONE workout in the original schema. Up to 8 blocks, 30 exercises and 10 sets per exercise.`;
       else if (isProgram) instruction += ` Instead of one workout return {name,description,duration_weeks,workouts:[complete workout objects],schedule:[{week_number,day_of_week,workout_index}]}, matching every selected week/day exactly once. Up to 32 distinct workouts and 960 total exercises. workout_index is zero based. Do not reuse sessions when separate workouts are requested.`;
+      if (!isProgram || stage !== 'plan') instruction += ` Every exercise must include requested_name copied from the coach's exercise name, preserving equipment and movement variants. Use the same exercise entry for the same movement throughout. exercise_bindings contains verified choices from completed sessions: reuse its source for that requested_name instead of creating another variant. Do not add week/day to requested_name. Keep named equipment explicit in coach_note even when using a generic library entry. Do not substitute barbell, dumbbell, band, unilateral, bilateral, incline, or flat variants for one another.`;
+      const providerBindings = [...bindings.values()].map(entry => ({ requested_name: entry.requested_name,
+        ...(entry.new_exercise ? { new_exercise: entry.new_exercise } : { template_id: `exercise_${library.findIndex(row => row.id === entry.exercise_template_id) + 1}` }) }));
       const allowedReferences = library.flatMap((entry, index) => [entry.id, `exercise_${index + 1}`]);
       const responseWorkoutSchema = JSON.parse(JSON.stringify(workoutSchema));
       responseWorkoutSchema.properties.blocks.items.properties.exercises.items.properties.template_id.enum = [...allowedReferences, null];
       const generationBody = { systemInstruction: { parts: [{ text: instruction }] },
           contents: [{ role: 'user', parts: [{ text: JSON.stringify({ request: prompt, group: group?.name, options: isProgram ? body.options : undefined, plan: plan ? { name: plan.name, description: plan.description } : undefined, session,
-            library: library.map(({ name, input_type, equipment, category }, index) => ({ id: `exercise_${index + 1}`, name, input_type, equipment, category })), previous }) }] }],
+            library: library.map(({ name, input_type, equipment, category }, index) => ({ id: `exercise_${index + 1}`, name, input_type, equipment, category })), exercise_bindings: providerBindings, previous }) }] }],
           generationConfig: { responseMimeType: 'application/json',
             ...((!isProgram || stage !== 'complete') ? { responseJsonSchema: { anyOf: [isProgram && stage === 'plan' ? planSchema : responseWorkoutSchema, explanationSchema] } } : {}), maxOutputTokens: isProgram && stage === 'plan' ? 6000 : isProgram && stage === 'complete' ? 16000 : 8000 } };
       const providerSignal = AbortSignal.timeout(isProgram ? 40000 : 25000);
@@ -254,9 +303,9 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
       if (draft.error) fail(text(draft.error, 2000, true, 'AI explanation'), 422);
       if (isProgram && stage === 'plan') return json({ mode: 'program', plan: validateGenerated(() => validateProgramPlan(draft, body.options)), group_id: group?.id || null });
       if (isProgram && stage === 'session') {
-        const workout = validateGenerated(() => validateDraft(draft, library));
+        const workout = validateGenerated(() => validateDraft(draft, library, bindings));
         const day = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][session.day_of_week - 1];
-        workout.title = `Week ${session.week_number} ${day} — ${workout.title}`.slice(0, 120);
+        workout.title = sessionTitle(workout.title, session.week_number, day);
         return json({ mode: 'program', workout, draft: revisionPayload(workout), session_index: body.session_index, group_id: group?.id || null });
       }
       if (isProgram) {

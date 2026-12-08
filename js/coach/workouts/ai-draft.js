@@ -6,15 +6,19 @@
   let controller = null;
   let checkpointKey = null;
   let checkpointFailed = false;
+  let backgroundJobId = null;
+  let backgroundStatus = null;
+  let backgroundPrompt = "";
+  let backgroundUpdate = null;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const mode = () => node('ai-workout-panel')?.dataset?.aiMode || 'workout';
   const node = id => document.getElementById(id);
   function checkpoint() {
     if (!checkpointKey) return;
     try {
-      if (!programJob && !result) window.sessionStorage.removeItem(checkpointKey);
+      if (!programJob && !result && !backgroundJobId) window.sessionStorage.removeItem(checkpointKey);
       else window.sessionStorage.setItem(checkpointKey, JSON.stringify({ version: 1, savedAt: Date.now(),
-        programJob, result, prompt: node('ai-workout-prompt').value }));
+        programJob, result, backgroundJobId, prompt: node('ai-workout-prompt').value }));
       checkpointFailed = false;
     } catch { checkpointFailed = true; }
   }
@@ -27,14 +31,14 @@
     busy = value;
     for (const id of ['ai-workout-generate', 'ai-workout-use', 'ai-workout-discard', 'ai-workout-prompt', 'ai-workout-mode', 'ai-program-weeks']) { const element = node(id); if (element) element.disabled = value; }
     for (const input of node('ai-program-days')?.querySelectorAll('input') || []) input.disabled = value;
-    node('ai-workout-generate').textContent = value ? 'Drafting…' : programJob ? 'Resume Program' : result ? 'Revise Draft' : 'Generate Draft';
-    const stop = node('ai-workout-cancel'); if (stop) stop.hidden = !value || !controller;
+    node('ai-workout-generate').textContent = value ? 'Drafting…' : programJob ? 'Resume Program' : backgroundJobId && ['failed','paused','queued'].includes(backgroundStatus) ? 'Resume Generation' : result ? 'Revise Draft' : 'Generate Draft';
+    const stop = node('ai-workout-cancel'); if (stop) stop.hidden = !value || (!controller && !backgroundJobId);
     node('ai-workout-panel').setAttribute('aria-busy', String(value));
   }
   function render() {
     const preview = node('ai-workout-preview');
     preview.replaceChildren();
-    if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = !programJob; return; }
+    if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = !programJob && !backgroundJobId; return; }
     const add = (tag, text, parent = preview) => { const element = document.createElement(tag); element.textContent = text; parent.append(element); return element; };
     function renderWorkout(workout, parent) {
       add('p', `${workout.focus} · ${workout.estimated_minutes} min`, parent);
@@ -72,6 +76,44 @@
     node('ai-workout-use').hidden = false;
     node('ai-workout-discard').hidden = false;
   }
+  function clearBackground() {
+    if (backgroundJobId) window.RipCityAIJobs?.consume(backgroundJobId).catch(() => {});
+    backgroundJobId = null; backgroundStatus = null; backgroundPrompt = ''; backgroundUpdate = null;
+  }
+  async function openBackground(id) {
+    try {
+      const job = await window.RipCityAIJobs.read(id);
+      if (job.facility_id !== workoutCoachAccess.membership.facility_id || job.mode !== mode()) throw new Error('Open this draft in its original facility and draft page.');
+      if (job.status === 'consumed') { clearBackground(); checkpoint(); return; }
+      backgroundJobId = job.id; backgroundStatus = job.status; backgroundPrompt = job.input.prompt;
+      node('ai-workout-panel').open = true;
+      if (job.input.options) {
+        node('ai-program-weeks').value = String(job.input.options.weeks);
+        for (const input of node('ai-program-days').querySelectorAll('input')) input.checked = job.input.options.days.includes(Number(input.value));
+      }
+      if (job.status === 'ready') { result = job.result; programJob = null; node('ai-workout-prompt').value = ''; }
+      else node('ai-workout-prompt').value = job.input.prompt;
+      render(); lock(['queued','running'].includes(job.status)); checkpoint();
+      const progress = node('ai-program-progress');
+      if (progress && job.mode === 'program') { progress.hidden = false; progress.max = job.input.options.weeks * job.input.options.days.length; progress.value = job.status === 'ready' ? progress.max : job.completed; }
+      message(job.status === 'ready' ? 'Your AI draft is ready. Review every workout before approving. Nothing has been assigned.'
+        : job.message || 'Generating in the background. You can use another page.');
+      window.RipCityAIJobs.acknowledge(id).catch(() => {});
+    } catch (error) { message(error.message || 'Could not open your AI draft.', true); }
+  }
+  window.RipCityAIJobs?.subscribe(jobs => {
+    const job = jobs.find(item => item.id === backgroundJobId);
+    if (!job || backgroundUpdate === job.updated_at) return;
+    backgroundUpdate = job.updated_at;
+    const previousStatus = backgroundStatus; backgroundStatus = job.status;
+    if (job.status === 'ready' && previousStatus !== 'ready') { openBackground(job.id); return; }
+    if (job.status === 'ready') return;
+    const running = ['queued','running'].includes(job.status);
+    lock(running); checkpoint();
+    const progress = node('ai-program-progress');
+    if (progress && job.total) { progress.hidden = false; progress.max = job.total; progress.value = job.completed; }
+    message(job.message || (running ? 'Generating in the background. You can use another page.' : 'Resume generation when ready.'), job.status === 'failed');
+  });
   window.initializeAIWorkoutDraft = () => {
     const panel = node('ai-workout-panel');
     if (!panel) return;
@@ -85,7 +127,12 @@
     const key = `onebetter:ai-draft:v1:${access.profile.id}:${access.membership.facility_id}:${mode()}`;
     if (checkpointKey === key) return;
     controller?.abort(); programJob = null; result = null;
+    backgroundJobId = null; backgroundStatus = null; backgroundPrompt = ''; backgroundUpdate = null;
     checkpointKey = key; checkpointFailed = false;
+    if (window.RipCityAIJobs) {
+      const requestedJob = new URLSearchParams(window.location?.search || '').get('ai_job');
+      if (requestedJob) { openBackground(requestedJob); return; }
+    }
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(key) || 'null');
       if (!saved) return;
@@ -97,6 +144,8 @@
         window.sessionStorage.removeItem(key); return;
       }
       programJob = saved.programJob || null; result = saved.result || null;
+      const requestedJob = saved.backgroundJobId;
+      if (requestedJob && window.RipCityAIJobs) { openBackground(requestedJob); return; }
       const options = programJob?.options || (result?.program ? {
         weeks: result.program.duration_weeks, days: result.program.days,
       } : null);
@@ -122,12 +171,17 @@
     if (!node('ai-workout-panel')) return;
     for (const id of ['ai-program-weeks','ai-program-days']) node(id)?.addEventListener('change', () => {
       programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false);
-      checkpoint(); message('Draft settings changed. Generate a new preview.');
+      clearBackground(); checkpoint(); message('Draft settings changed. Generate a new preview.');
     });
     node('ai-workout-discard').addEventListener('click', () => {
-      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); checkpoint(); message('Draft discarded. Your builder is unchanged.');
+      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); clearBackground(); checkpoint(); message('Draft discarded. Your builder is unchanged.');
     });
-    node('ai-workout-cancel')?.addEventListener('click', () => controller?.abort());
+    node('ai-workout-cancel')?.addEventListener('click', async () => {
+      if (backgroundJobId && ['queued','running'].includes(backgroundStatus)) {
+        try { await window.RipCityAIJobs.pause(backgroundJobId); backgroundStatus = 'paused'; render(); lock(false); checkpoint(); message('Generation paused. Resume when ready.'); }
+        catch (error) { message(error.message, true); }
+      } else controller?.abort();
+    });
     node('ai-workout-generate').addEventListener('click', async () => {
       if (busy) return;
       const prompt = node('ai-workout-prompt').value.trim() || programJob?.prompt || '';
@@ -145,6 +199,20 @@
       try {
         const { data, error } = await db.auth.getSession();
         if (error || !data.session) throw new Error('Sign in again to generate a draft.');
+        if (!programJob && window.RipCityAIJobs && await window.RipCityAIJobs.available()) {
+          if (backgroundJobId && ['failed','paused','queued'].includes(backgroundStatus) && prompt === backgroundPrompt) {
+            await window.RipCityAIJobs.resume(backgroundJobId);
+          } else {
+            const priorId = backgroundJobId;
+            try {
+              backgroundJobId = await window.RipCityAIJobs.start({ mode: mode(), prompt, options, draft: result?.draft || null }, workoutCoachAccess.membership.facility_id);
+            } catch (error) { if (error.jobId) { backgroundJobId = error.jobId; backgroundStatus = 'paused'; backgroundPrompt = prompt; } throw error; }
+            if (priorId) window.RipCityAIJobs.acknowledge(priorId).catch(() => {});
+          }
+          backgroundStatus = 'queued'; backgroundPrompt = prompt; render(); checkpoint();
+          message('Generating in the background. You can use another page; AI Drafts will notify you when it finishes or needs attention.');
+          return;
+        }
         const request = async (body, signal) => {
           const response = await fetch('/.netlify/functions/ai-workout', { method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
@@ -175,7 +243,7 @@
         render(); node('ai-workout-prompt').value = ''; checkpoint();
         message(result.program ? 'Review the entire schedule and each workout. Request changes or explicitly approve saving. Nothing is saved or assigned yet.' : 'Review the draft below. Request changes, or choose Use Draft. Nothing is saved yet.');
       } catch (error) { message(error.name === 'AbortError' ? 'Generation stopped. Completed sessions are kept in this tab; choose Resume Program to continue.' : error.name === 'TimeoutError' ? 'Generation timed out. Completed sessions are kept; resume to retry.' : error.message, true); }
-      finally { checkpoint(); controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(false); }
+      finally { checkpoint(); controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(Boolean(backgroundJobId && ['queued','running'].includes(backgroundStatus))); }
     });
     node('ai-workout-use').addEventListener('click', async () => {
       if (busy || !result) return;
@@ -189,7 +257,7 @@
           });
           if (error) throw error;
           if (!programId) throw new Error('Could not confirm the saved program. Retry with this same draft.');
-          result = null; checkpoint(); render();
+          result = null; clearBackground(); checkpoint(); render();
           message('Program and workouts saved. Review and launch the program below.');
           if (typeof loadWorkoutPrograms === 'function') {
             try { await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts()]); }
@@ -209,7 +277,7 @@
       updateAssignmentControls();
       for (const input of node('workout-group').querySelectorAll('input[type="checkbox"]')) input.checked = false;
       updateWorkoutBuilderOutline();
-      result = null; checkpoint(); render(); lock(false);
+      result = null; clearBackground(); checkpoint(); render(); lock(false);
       message('Draft loaded. Review the workout, group, and dates below, then save or assign.');
     });
   });

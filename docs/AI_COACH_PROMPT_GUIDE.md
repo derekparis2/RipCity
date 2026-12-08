@@ -19,6 +19,7 @@ RULES FOR EVERY WORKOUT
 - [Excluded exercises or movement patterns.]
 - [Effort targets and technique requirements.]
 - [Instructions that must remain unchanged across all weeks.]
+- Use the same exercise entry for the same movement throughout.
 - Use consistent exercise names. Reuse matching library exercises; propose
   missing exercises as new library entries.
 - Put tempo, per-side instructions, substitutions, and tracking details in

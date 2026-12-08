@@ -9,7 +9,7 @@ const workout = { title: 'Row', focus: 'Strength', estimated_minutes: 30, descri
 ] };
 const plan = { name: 'Navigation fixture', description: '', sessions: [1, 2].map(day_of_week =>
   ({ week_number: 1, day_of_week, title: 'Row', brief: 'Three sets' })) };
-function page({ user = 'coach', facility = 'facility', failAt = null, store = storage } = {}) {
+function page({ user = 'coach', facility = 'facility', failAt = null, store = storage, jobs = null, search = '' } = {}) {
   const nodes = new Map();
   const element = () => ({ value: '', textContent: '', hidden: false, disabled: false, checked: false, dataset: {}, events: {}, children: [],
     classList: { toggle() {} }, setAttribute() {}, addEventListener(name, fn) { this.events[name] = fn; },
@@ -23,8 +23,8 @@ function page({ user = 'coach', facility = 'facility', failAt = null, store = st
   const calls = []; const saves = []; let ready;
   const context = vm.createContext({
     document: { getElementById: node, createElement: element, addEventListener(_name, fn) { ready = fn; } },
-    window: { sessionStorage: store, confirm: () => true, crypto: { randomUUID: () => 'stable-import-key' } },
-    AbortController, AbortSignal, setTimeout, clearTimeout, DOMException,
+    window: { sessionStorage: store, location: { search }, RipCityAIJobs: jobs, confirm: () => true, crypto: { randomUUID: () => 'stable-import-key' } },
+    AbortController, AbortSignal, setTimeout, clearTimeout, DOMException, URLSearchParams,
     workoutCoachAccess: { profile: { id: user }, membership: { facility_id: facility } },
     editingProgrammingAssignmentId: null, editingProgramItemId: null,
     db: { auth: { getSession: async () => ({ data: { session: { access_token: 'never-store-this-token' } } }) },
@@ -84,3 +84,29 @@ values.set(key, '{'); page(); assert.equal(values.size, 0, 'corrupt checkpoints 
 const unavailable = page({ store: { getItem() { throw new Error('Blocked'); }, removeItem() { throw new Error('Blocked'); } } });
 assert.equal(unavailable.node('ai-workout-panel').hidden, false, 'blocked storage does not disable generation');
 console.log('Navigation checkpoints, remaining-session resume, preview restoration, account/facility isolation, expiry, cleanup, and token exclusion passed');
+
+
+// Reopening a durable-job notice observes server progress instead of creating
+// another browser coordinator. Completion restores the original approval key.
+let listener;
+let jobState = { id: 'server-job', facility_id: 'facility', mode: 'program', status: 'running',
+  input: { prompt: 'Server-owned prompt', options: { weeks: 1, days: [1,2] } }, completed: 1, message: '1/2 ready' };
+let consumed = 0;
+const jobsClient = { subscribe(fn) { listener = fn; }, read: async () => jobState,
+  acknowledge: async () => {}, consume: async () => { consumed++; } };
+const deepLink = page({ jobs: jobsClient, search: '?ai_job=server-job' });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(deepLink.node('ai-workout-panel').open, true);
+assert.equal(deepLink.node('ai-workout-generate').disabled, true);
+assert.equal(deepLink.calls.length, 0);
+jobState = { ...jobState, status: 'ready', result: { facility_id: 'facility', import_id: 'server-job',
+  draft: { name: 'Durable result' }, program: { name: 'Durable result', description: '', duration_weeks: 1, days: [1,2],
+    workouts: [workout, workout], schedule: [1,2].map((day_of_week, workout_index) => ({ week_number: 1, day_of_week, workout_index })) } } };
+listener([{ ...jobState, updated_at: 'new-revision' }]);
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(deepLink.node('ai-workout-use').hidden, false);
+assert.equal(deepLink.saves.length, 0, 'ready notification never approves automatically');
+await deepLink.node('ai-workout-use').events.click();
+assert.equal(deepLink.saves[0].p_import_id, 'server-job');
+assert.equal(consumed, 1);
+console.log('Durable-job deep links, observing background progress, ready preview restoration and explicit approval passed');

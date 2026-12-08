@@ -127,3 +127,29 @@ node('ai-workout-prompt').value = 'Retry diagnosis test';
 await node('ai-workout-generate').events.click();
 assert.equal(showedCause, true, 'retry wait exposes the actual failure and affected session');
 assert.equal(node('ai-workout-use').hidden, false, 'recovery still produces an approvable preview');
+
+// Background mode starts a durable job without invoking foreground generation
+// or approving/saving anything. Stop pauses that job instead of losing it.
+let starts = 0; let pauses = 0; let resumes = 0;
+context.window.RipCityAIJobs = {
+  available: async () => true,
+  start: async (input, facilityId) => { starts++; assert.equal(input.mode, 'program'); assert.equal(facilityId, 'facility'); return 'background-job'; },
+  pause: async id => { assert.equal(id, 'background-job'); pauses++; },
+  resume: async id => { assert.equal(id, 'background-job'); resumes++; },
+  consume: async () => {}, acknowledge: async () => {},
+};
+const foregroundBefore = calls;
+const savesBefore = saves.length;
+node('ai-workout-prompt').value = 'Background program';
+await node('ai-workout-generate').events.click();
+assert.equal(starts, 1);
+assert.equal(calls, foregroundBefore, 'background start does not duplicate provider calls in the browser');
+assert.equal(saves.length, savesBefore, 'background start does not approve a program');
+assert.equal(node('ai-workout-cancel').hidden, false, 'Stop remains available after background dispatch');
+await node('ai-workout-cancel').events.click();
+assert.equal(pauses, 1);
+assert.equal(node('ai-workout-generate').textContent, 'Resume Generation');
+await node('ai-workout-generate').events.click();
+assert.equal(resumes, 1);
+assert.equal(starts, 1, 'resume reuses the durable job');
+console.log('Background UI dispatch, Pause, resume, and no automatic save passed');

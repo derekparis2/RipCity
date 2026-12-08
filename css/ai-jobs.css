@@ -1,0 +1,6 @@
+.ai-job-inbox { position: fixed; right: 16px; bottom: 16px; z-index: 900; width: min(340px, calc(100vw - 32px)); max-height: 40vh; overflow-y: auto; display: grid; gap: 8px; }
+.ai-job-inbox[hidden] { display: none; }
+.ai-job-notice { padding: 14px 16px; border: 1px solid var(--border, #555); border-radius: 14px; background: var(--surface, #202123); color: var(--text, #fff); box-shadow: 0 4px 20px #0004; }
+.ai-job-notice p { margin: 0 0 8px; font-weight: 600; }
+.ai-job-notice a { color: inherit; text-decoration: underline; }
+.ai-job-notice button { float: right; color: inherit; background: transparent; border: 0; cursor: pointer; text-decoration: underline; }
