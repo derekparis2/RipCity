@@ -25,12 +25,13 @@ const cell = date => calendar.innerHTML.match(new RegExp(`<button[^>]*data-worko
 assert.match(cell('2026-12-08'), /is-workout-finished/);
 assert.match(cell('2026-12-08'), /1 of 1 workouts finished/);
 assert.match(cell('2026-12-08'), /future-calendar-finished/);
-assert.match(cell('2026-12-08'), /👑/);
+assert.match(cell('2026-12-08'), /✓/);
+assert.doesNotMatch(cell('2026-12-08'), /calendar-finished-full|👑|>Finished</, 'calendar completion uses only a checkmark');
 assert.match(cell('2026-12-08'), /Testing Day/, 'testing and completion markers coexist');
-assert.match(cell('2026-12-09'), /1\/2 finished/);
+assert.match(cell('2026-12-09'), /1 of 2 workouts finished/);
 assert.doesNotMatch(cell('2026-12-09'), /is-workout-finished/, 'partially finished days are not marked fully complete');
 assert.doesNotMatch(cell('2026-12-10'), /future-calendar-finished/);
-assert.match(cell('2026-12-11'), /2\/2 finished/);
+assert.match(cell('2026-12-11'), /2 of 2 workouts finished/);
 assert.match(cell('2026-12-11'), /is-workout-finished/);
 assert.doesNotMatch(cell('2026-12-12'), /future-calendar-finished/, 'empty workouts cannot count as finished');
 assert.doesNotMatch(cell('2026-12-13'), /future-calendar-finished/, 'testing-only days cannot count as finished workouts');
