@@ -133,3 +133,34 @@ assert.equal(nodes.get('coach-review-workout-picker').value, '', 'an incompatibl
 assert.equal(displayed[0].workout.id, 'workout-1');
 assert.equal(nodes.get('coach-review-group-filter').value, 'group-1', 'workout changes do not reset group selection');
 console.log('Independent date/group/search filters and all-matching workout review checks passed');
+
+const moreButtons = [];
+context.document.createElement = () => ({ addEventListener(name, fn) { this[name] = fn; } });
+nodes.get('coach-workout-review-list').append = button => moreButtons.push(button);
+context.renderCoachWorkoutReviewList = (_list, result) => { displayed = result; moreButtons.length = 0; };
+context.fixtureMany = Array.from({ length: 12 }, (_, index) => ({ ...rows[0], originalIndex: index,
+  workout: { id: `workout-${index}`, title: `Strength ${index}` } }));
+vm.runInContext('coachWorkoutReviewRows = fixtureMany; selectedCoachReviewRowIndex = null;', context);
+nodes.get('coach-review-group-filter').value = 'all';
+context.renderCoachWorkoutReview();
+assert.equal(displayed.length, 5, 'initial review is limited to five workouts');
+assert.match(moreButtons[0].textContent, /5 of 12/);
+moreButtons[0].click();
+assert.equal(displayed.length, 10, 'load more reveals another five');
+moreButtons[0].click();
+assert.equal(displayed.length, 12);
+assert.equal(moreButtons.length, 0, 'load more disappears when all matches are shown');
+nodes.get('coach-review-workout-search').value = 'strength';
+context.renderCoachWorkoutReview();
+assert.equal(displayed.length, 12, 'workout search exposes all matching results');
+nodes.get('coach-review-workout-search').value = '';
+context.renderCoachWorkoutReview();
+assert.equal(displayed.length, 5, 'clearing search returns to five');
+nodes.get('coach-review-member-search').value = 'test athlete';
+context.renderCoachWorkoutReview();
+assert.equal(displayed.length, 12, 'member search also covers every matching workout');
+nodes.get('coach-review-member-search').value = '';
+nodes.get('coach-review-group-filter').value = 'group-1';
+context.renderCoachWorkoutReview();
+assert.equal(displayed.length, 5, 'a new group starts at five');
+console.log('Five-workout initial view, incremental load more, and full search results passed');

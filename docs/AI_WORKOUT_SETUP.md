@@ -73,7 +73,7 @@ not available while editing a program slot or calendar occurrence.
   session separately with a 40-second provider timeout. Requests are paced at
   least 15 seconds apart for the free tier. Progress and Stop/Resume controls
   keep completed sessions in the open tab after errors; incomplete packages
-  cannot be approved. Closing/reloading the tab discards unsaved progress.
+  cannot be approved. Progress and previews are checkpointed in session storage for the current coach, facility, and draft type. Reloading or navigating away and returning in the same browser tab restores them for up to 24 hours; choose Resume Program to continue. Closing the tab, clearing browser storage, or using another browser/device may lose the checkpoint. Navigating away pauses generation; server-side background generation is not implemented.
 - Netlify endpoint rate rule: 5 requests/minute/IP. This is an abuse control,
   not a durable per-user daily budget. Initial access requires a server allowlist.
 - Provider quota/rate errors stop generation; there is no paid fallback.
@@ -184,7 +184,7 @@ Both workout and program generation retry temporary network/timeout errors,
 provider overload/server failures, and incomplete/malformed generated output.
 There are at most two automatic retries for a step, after 15 and 30 seconds,
 and six automatic retries total per program run. Progress names the retry and
-wait time. Stop cancels the wait/request, keeping completed sessions in the tab.
+wait time. Stop cancels the wait/request, keeping completed sessions and their browser checkpoint.
 
 Quota/rate exhaustion, authentication/permission/configuration errors, and
 provider refusals do not automatically retry. If temporary recovery is exhausted,

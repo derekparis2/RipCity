@@ -4,12 +4,23 @@
   let busy = false;
   let programJob = null;
   let controller = null;
+  let checkpointKey = null;
+  let checkpointFailed = false;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const mode = () => node('ai-workout-panel')?.dataset?.aiMode || 'workout';
   const node = id => document.getElementById(id);
+  function checkpoint() {
+    if (!checkpointKey) return;
+    try {
+      if (!programJob && !result) window.sessionStorage.removeItem(checkpointKey);
+      else window.sessionStorage.setItem(checkpointKey, JSON.stringify({ version: 1, savedAt: Date.now(),
+        programJob, result, prompt: node('ai-workout-prompt').value }));
+      checkpointFailed = false;
+    } catch { checkpointFailed = true; }
+  }
   function message(value, error = false) {
     const element = node('ai-workout-message');
-    element.textContent = value;
+    element.textContent = value + (checkpointFailed ? ' Progress could not be saved in this browser. Keep this page open.' : '');
     element.classList.toggle('error-message', error);
   }
   function lock(value) {
@@ -66,15 +77,55 @@
     if (!panel) return;
     // Schedule/slot edits must not accidentally import a new workout into a live edit.
     panel.hidden = Boolean(editingProgrammingAssignmentId || editingProgramItemId);
+    if (panel.hidden) return;
+    const access = typeof workoutCoachAccess === 'undefined' ? null : workoutCoachAccess;
+    if (!access?.profile?.id || !access.membership?.facility_id) return;
+    // Session storage survives page navigation/reload in this tab. Never store
+    // access tokens, and never restore another account/facility's draft.
+    const key = `onebetter:ai-draft:v1:${access.profile.id}:${access.membership.facility_id}:${mode()}`;
+    if (checkpointKey === key) return;
+    controller?.abort(); programJob = null; result = null;
+    checkpointKey = key; checkpointFailed = false;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(key) || 'null');
+      if (!saved) return;
+      if (saved.version !== 1 || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > 86400000) {
+        window.sessionStorage.removeItem(key); return;
+      }
+      if (saved.programJob && saved.programJob.facilityId !== access.membership.facility_id ||
+          saved.result && saved.result.facility_id !== access.membership.facility_id) {
+        window.sessionStorage.removeItem(key); return;
+      }
+      programJob = saved.programJob || null; result = saved.result || null;
+      const options = programJob?.options || (result?.program ? {
+        weeks: result.program.duration_weeks, days: result.program.days,
+      } : null);
+      if (options) {
+        node('ai-program-weeks').value = String(options.weeks);
+        for (const input of node('ai-program-days').querySelectorAll('input')) input.checked = options.days.includes(Number(input.value));
+      }
+      node('ai-workout-prompt').value = saved.prompt || programJob?.prompt || '';
+      render(); lock(false);
+      if (programJob) {
+        const progress = node('ai-program-progress');
+        progress.hidden = false; progress.max = programJob.options.weeks * programJob.options.days.length;
+        progress.value = programJob.sessions.length;
+        message(`Restored ${programJob.sessions.length}/${progress.max} workouts. Choose Resume Program to continue. Nothing has been assigned.`);
+      } else if (result) message('Restored your draft preview. Review it before using or saving. Nothing has been assigned.');
+    } catch {
+      programJob = null; result = null;
+      try { window.sessionStorage.removeItem(key); } catch { checkpointFailed = true; }
+      render(); lock(false);
+    }
   };
   document.addEventListener('DOMContentLoaded', () => {
     if (!node('ai-workout-panel')) return;
     for (const id of ['ai-program-weeks','ai-program-days']) node(id)?.addEventListener('change', () => {
       programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false);
-      message('Draft settings changed. Generate a new preview.');
+      checkpoint(); message('Draft settings changed. Generate a new preview.');
     });
     node('ai-workout-discard').addEventListener('click', () => {
-      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); message('Draft discarded. Your builder is unchanged.');
+      programJob = null; result = null; const progress = node('ai-program-progress'); if (progress) progress.hidden = true; render(); lock(false); checkpoint(); message('Draft discarded. Your builder is unchanged.');
     });
     node('ai-workout-cancel')?.addEventListener('click', () => controller?.abort());
     node('ai-workout-generate').addEventListener('click', async () => {
@@ -108,8 +159,10 @@
           if (programJob && programJob.prompt !== prompt && programJob.sessions.length && !window.confirm('Changing the instructions will restart generation. Discard the partially generated program?')) return;
           if (!programJob || programJob.prompt !== prompt) programJob = window.RipCityAIProgramGeneration.createJob({ prompt, options,
             facilityId: workoutCoachAccess.membership.facility_id, previous: result?.draft || null });
+          checkpoint();
           payload = await window.RipCityAIProgramGeneration.run(programJob, { request, signal: controller.signal,
             onProgress: ({ completed, total, slot, planning, waiting, retrying, delayMs, attempt, maxRetries, error }) => {
+              checkpoint();
               const progress = node('ai-program-progress'); if (progress) { progress.hidden = false; progress.max = total; progress.value = completed; }
               message(retrying ? `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : " Planning."} ${error?.message || "Temporary interruption."} Retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…` : planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
             } });
@@ -119,10 +172,10 @@
           onRetry: ({ delayMs, attempt, maxRetries, error }) => message(`${error?.message || "Temporary interruption."} Retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…`) });
         if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
-        render(); node('ai-workout-prompt').value = '';
+        render(); node('ai-workout-prompt').value = ''; checkpoint();
         message(result.program ? 'Review the entire schedule and each workout. Request changes or explicitly approve saving. Nothing is saved or assigned yet.' : 'Review the draft below. Request changes, or choose Use Draft. Nothing is saved yet.');
       } catch (error) { message(error.name === 'AbortError' ? 'Generation stopped. Completed sessions are kept in this tab; choose Resume Program to continue.' : error.name === 'TimeoutError' ? 'Generation timed out. Completed sessions are kept; resume to retry.' : error.message, true); }
-      finally { controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(false); }
+      finally { checkpoint(); controller = null; if (programJob) node('ai-workout-discard').hidden = false; lock(false); }
     });
     node('ai-workout-use').addEventListener('click', async () => {
       if (busy || !result) return;
@@ -136,7 +189,7 @@
           });
           if (error) throw error;
           if (!programId) throw new Error('Could not confirm the saved program. Retry with this same draft.');
-          result = null; render();
+          result = null; checkpoint(); render();
           message('Program and workouts saved. Review and launch the program below.');
           if (typeof loadWorkoutPrograms === 'function') {
             try { await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts()]); }
@@ -156,7 +209,7 @@
       updateAssignmentControls();
       for (const input of node('workout-group').querySelectorAll('input[type="checkbox"]')) input.checked = false;
       updateWorkoutBuilderOutline();
-      result = null; render(); lock(false);
+      result = null; checkpoint(); render(); lock(false);
       message('Draft loaded. Review the workout, group, and dates below, then save or assign.');
     });
   });

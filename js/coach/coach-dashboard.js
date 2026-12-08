@@ -18,6 +18,8 @@ let coachReviewGroupMemberships = [];
 let coachAttentionRows = [];
 let selectedCoachReviewRowIndex = null;
 let coachReviewLoadId = 0;
+let coachReviewVisibleCount = 5;
+let coachReviewFilterKey = null;
 
 const COACH_WEEKLY_HISTORY_WEEKS = 12;
 
@@ -985,6 +987,7 @@ async function refreshCoachWorkoutReview() {
     );
 
     selectedCoachReviewRowIndex = null;
+    coachReviewVisibleCount = 5;
     renderCoachReviewGroupFilter();
     renderCoachWorkoutPicker();
     renderCoachWorkoutReview();
@@ -1041,21 +1044,40 @@ function renderCoachWorkoutReview() {
   if (!list) return;
   let rows = getMatchingCoachReviewRows();
   if (selectedCoachReviewRowIndex !== null) rows = rows.filter(row => row.originalIndex === selectedCoachReviewRowIndex);
+  const groupId = document.getElementById("coach-review-group-filter")?.value || "all";
+  const memberSearch = document.getElementById("coach-review-member-search")?.value.trim().toLowerCase() || "";
+  const search = getWorkoutReviewSearch();
+  const filterKey = JSON.stringify([document.getElementById("coach-review-date-filter")?.value || "",
+    groupId, search, memberSearch, selectedCoachReviewRowIndex]);
+  if (filterKey !== coachReviewFilterKey) {
+    coachReviewFilterKey = filterKey;
+    coachReviewVisibleCount = 5;
+  }
   if (!rows.length) {
     list.innerHTML = `<div class="empty-state">${coachWorkoutReviewRows.length || document.getElementById("coach-review-date-filter")?.value
       ? "No assigned workouts match these filters. Change the date, group, or search."
       : `No workouts assigned yet. <a href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("coach-programming.html?view=calendar"))}">Open Workout Planner</a> to schedule your first workout.`}</div>`;
     return;
   }
-  const groupId = document.getElementById("coach-review-group-filter")?.value || "all";
-  const memberSearch = document.getElementById("coach-review-member-search")?.value.trim().toLowerCase() || "";
   const displayRows = rows.map(row => {
     const groupSummary = row.groupSummaries.find(group => group.id === groupId);
     const sourceMembers = groupId === "all" ? row.assignedMembers : groupSummary?.members || [];
     return { ...row, displayMembers: sourceMembers.filter(member =>
       !memberSearch || `${member.name || ""} ${member.sport || ""}`.toLowerCase().includes(memberSearch)) };
   }).filter(row => !memberSearch || row.displayMembers.length);
-  renderCoachWorkoutReviewList(list, displayRows, "No members match your search.");
+  const visibleRows = search || memberSearch ? displayRows : displayRows.slice(0, coachReviewVisibleCount);
+  renderCoachWorkoutReviewList(list, visibleRows, "No members match your search.");
+  if (visibleRows.length < displayRows.length) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "outline-btn";
+    more.textContent = `Load more workouts (${visibleRows.length} of ${displayRows.length} shown)`;
+    more.addEventListener("click", () => {
+      coachReviewVisibleCount += 5;
+      renderCoachWorkoutReview();
+    });
+    list.append(more);
+  }
   bindCoachWorkoutDetailButtons();
 }
 
