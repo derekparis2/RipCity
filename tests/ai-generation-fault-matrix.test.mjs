@@ -28,6 +28,10 @@ const faults = {
   malformed: () => Response.json({ candidates: [{ content: { parts: [{ text: '{' }] } }] }),
   invalid: stage => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(stage === 'plan'
     ? { ...plan, sessions: [] } : { ...validWorkout, blocks: [] }) }] } }] }),
+  conflict: stage => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(stage === 'plan'
+    ? { ...plan, sessions: [] } : { ...validWorkout, blocks: [{ name: 'Preparation', exercises: [{
+      template_id: 'invented_reference', new_exercise: { name: 'March in Place', input_type: 'time' }, sets: 1, reps: '60 sec',
+    }] }] }) }] } }] }),
   quota: () => Response.json({}, { status: 429 }),
 };
 

@@ -218,3 +218,31 @@ state.provider = 'invalid-json';
 response = await handler(request({ group_id: null }));
 assert.equal((await response.json()).retryable, true, 'incomplete generation is retryable');
 console.log('Provider availability, quota, permission and incomplete-output retry metadata checks passed');
+
+state.provider = draft;
+await handler(request({ group_id: null }));
+const sourceRequest = JSON.parse(state.calls.filter(c => c.url.includes('generativelanguage')).at(-1).options.body);
+const sourceSchema = sourceRequest.generationConfig.responseJsonSchema.anyOf[0].properties.blocks.items.properties.exercises.items;
+// Evaluate the source-only branches plus the template enum; a source must fit
+// at least one branch, not just be mentioned in the natural-language prompt.
+const acceptsSource = value => sourceSchema.anyOf.some(branch =>
+  branch.required.every(key => key in value) && Object.entries(branch.properties).every(([key, schema]) =>
+    !(key in value) || (schema.type === 'null' ? value[key] === null : schema.type === 'string'
+      ? typeof value[key] === 'string' : value[key] !== null && typeof value[key] === 'object'))
+) && (!('template_id' in value) || sourceSchema.properties.template_id.enum.includes(value.template_id));
+assert.equal(acceptsSource({ template_id: 'exercise_1' }), true);
+assert.equal(acceptsSource({ template_id: 'exercise_1', new_exercise: null }), true);
+assert.equal(acceptsSource({ template_id: null, new_exercise: proposal }), true);
+assert.equal(acceptsSource({ new_exercise: proposal }), true);
+assert.equal(acceptsSource({ template_id: 'exercise_1', new_exercise: proposal }), false);
+assert.equal(acceptsSource({ template_id: 'invented_reference', new_exercise: proposal }), false);
+assert.equal(acceptsSource({ template_id: null, new_exercise: null }), false);
+assert.equal(acceptsSource({}), false);
+state.provider = structuredClone(draft);
+state.provider.blocks[0].exercises[0] = { template_id: 'invented_reference', new_exercise: proposal, sets: 1, reps: '60 sec' };
+response = await handler(request({ group_id: null }));
+const conflict = await response.json();
+assert.equal(response.status, 400);
+assert.equal(conflict.retryable, true);
+assert.match(conflict.error, /conflicting library references in block 1, exercise 1/);
+console.log('Exercise source schema excludes mixed sources; invalid references still fail safely and allow retry');

@@ -42,7 +42,8 @@
       verify(response);
       return response;
     }, { signal, pause, budget, onRetry: info => onProgress({ completed: job.sessions.length,
-      total: job.plan?.sessions.length || job.options.weeks * job.options.days.length, retrying: true, ...info }) });
+      total: job.plan?.sessions.length || job.options.weeks * job.options.days.length,
+      slot: job.plan?.sessions[job.sessions.length], retrying: true, ...info }) });
     if (!job.plan) {
       onProgress({ completed: 0, total: job.options.weeks * job.options.days.length, planning: true });
       const response = await call({ stage: 'plan', draft: job.previous }, response => {

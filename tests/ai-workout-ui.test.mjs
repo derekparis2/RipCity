@@ -101,3 +101,29 @@ await node('ai-workout-generate').events.click();
 await node('ai-workout-use').events.click();
 assert.equal(refreshes, 2, 'Programs page refreshes its library after successful approval');
 assert.equal(node('ai-workout-use').hidden, true);
+
+const normalFetch = context.fetch;
+let simulateConflict = true;
+context.fetch = async (url, options) => {
+  const body = JSON.parse(options.body);
+  if (body.stage === 'session' && simulateConflict) {
+    simulateConflict = false;
+    return { ok: false, json: async () => ({ error: 'AI returned conflicting library references in block 1, exercise 1.', retryable: true }) };
+  }
+  return normalFetch(url, options);
+};
+let showedCause = false;
+context.window.RipCityAIProgramGeneration.run = (job, options) => runProgram(job, { ...options, now: () => 100000,
+  pause: async () => {
+    const text = node('ai-workout-message').textContent;
+    if (text.includes('Retrying in')) {
+      assert.match(text, /conflicting library references/);
+      assert.match(text, /Week 1, Monday/);
+      showedCause = true;
+    }
+  },
+});
+node('ai-workout-prompt').value = 'Retry diagnosis test';
+await node('ai-workout-generate').events.click();
+assert.equal(showedCause, true, 'retry wait exposes the actual failure and affected session');
+assert.equal(node('ai-workout-use').hidden, false, 'recovery still produces an approvable preview');

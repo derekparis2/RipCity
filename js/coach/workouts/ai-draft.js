@@ -109,14 +109,14 @@
           if (!programJob || programJob.prompt !== prompt) programJob = window.RipCityAIProgramGeneration.createJob({ prompt, options,
             facilityId: workoutCoachAccess.membership.facility_id, previous: result?.draft || null });
           payload = await window.RipCityAIProgramGeneration.run(programJob, { request, signal: controller.signal,
-            onProgress: ({ completed, total, slot, planning, waiting, retrying, delayMs, attempt, maxRetries }) => {
+            onProgress: ({ completed, total, slot, planning, waiting, retrying, delayMs, attempt, maxRetries, error }) => {
               const progress = node('ai-program-progress'); if (progress) { progress.hidden = false; progress.max = total; progress.value = completed; }
-              message(retrying ? `${completed}/${total} workouts ready. Temporary interruption—retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…` : planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
+              message(retrying ? `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : " Planning."} ${error?.message || "Temporary interruption."} Retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…` : planning ? `Planning ${total} separate workouts…` : `${completed}/${total} workouts ready.${slot ? ` Week ${slot.week_number}, ${dayNames[slot.day_of_week - 1]}.` : ''}${waiting ? ' Pacing requests for the free tier…' : ' Generating the next session…'}`);
             } });
           programJob = null;
         } else payload = await window.RipCityAIProgramGeneration.retry(() => request({ facility_id: workoutCoachAccess.membership.facility_id,
           mode: 'workout', prompt, draft: result?.draft || null }, controller.signal), { signal: controller.signal,
-          onRetry: ({ delayMs, attempt, maxRetries }) => message(`Temporary interruption—retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…`) });
+          onRetry: ({ delayMs, attempt, maxRetries, error }) => message(`${error?.message || "Temporary interruption."} Retrying in ${delayMs / 1000}s (${attempt}/${maxRetries})…`) });
         if (mode() === 'program' ? !payload.program : !payload.workout) throw new Error('The response did not match this draft type. Try again.');
         result = { ...payload, import_id: window.crypto?.randomUUID?.() || createClientId(), facility_id: workoutCoachAccess.membership.facility_id };
         render(); node('ai-workout-prompt').value = '';
