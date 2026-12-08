@@ -11526,3 +11526,14 @@ html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mo
   font-weight: 800;
   line-height: 1.2;
 }
+
+.future-calendar-progress {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--surface-2) 58%, transparent 62%),
+    conic-gradient(#e8b84a var(--workout-progress, 0%), var(--border) 0);
+}
