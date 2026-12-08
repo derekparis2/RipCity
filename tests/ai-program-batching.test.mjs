@@ -12,7 +12,7 @@ const plan = { name: 'Batch reliability', description: 'Coach review', sessions:
   options.days.map(day_of_week => ({ week_number: index + 1, day_of_week, title: 'Strength', brief: 'Preserve weekly row dose' }))).flat() };
 const env = { AI_WORKOUT_ENABLED: 'true', GEMINI_API_KEY: 'fake-key', GEMINI_MODEL: 'fake-model',
   AI_SUPABASE_URL: 'https://xjgmjliqqkhfnqphigbk.supabase.co', AI_SUPABASE_PUBLISHABLE_KEY: 'public', AI_WORKOUT_ALLOWED_PROFILE_IDS: 'coach' };
-const prompt = 'All original weekly instructions stay authoritative.';
+const prompt = 'Available equipment: Dumbbells, bench, bands, bodyweight\nAll original weekly instructions stay authoritative.';
 function fixture({ fault, at = 2 } = {}) {
   const job = createJob({ prompt, options, facilityId: facility });
   const calls = []; const checkpoints = []; let active; let failed = false; let clock = 0;
@@ -46,6 +46,8 @@ function fixture({ fault, at = 2 } = {}) {
         if (fault === 'overload' || fault === 'quota') return Response.json({ error: { status: fault === 'overload' ? 'UNAVAILABLE' : 'RESOURCE_EXHAUSTED', message: fault } }, { status: fault === 'overload' ? 503 : 429 });
         if (fault === 'cutoff') return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] });
         if (fault === 'malformed') return Response.json({ candidates: [{ content: { parts: [{ text: '{' }] } }] });
+        if (fault === 'description') result.sessions[1].workout.description = 'Block A: Rows, 3 sets of 8. Block B: More rows, rest 60 seconds.';
+        if (fault === 'equipment') result.sessions[1].workout.blocks[0].exercises[0].coach_note = 'Use a kettlebell.';
         if (fault === 'missing') result.sessions.pop();
         if (fault === 'duplicate') result.sessions[1].session_index = result.sessions[0].session_index;
         if (fault === 'null-item') result.sessions[1] = null;
@@ -80,7 +82,7 @@ for (const [index, workout] of completed.program.workouts.entries()) {
   assert.equal(exercise.sets, [3,3,4,2][Math.floor(index / 4)]);
   assert.equal(exercise.reps, `${[8,10,8,8][Math.floor(index / 4)]} per side`);
 }
-for (const fault of ['missing','duplicate','null-item','foreign','oversized','cutoff','malformed']) {
+for (const fault of ['missing','duplicate','null-item','foreign','oversized','cutoff','malformed','description','equipment']) {
   const scenario = fixture({ fault });
   const result = await run(scenario.job, scenario.controls);
   assert.equal(result.program.workouts.length, 16, fault);

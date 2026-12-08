@@ -20,6 +20,9 @@ RULES FOR EVERY WORKOUT
 - [Effort targets and technique requirements.]
 - [Instructions that must remain unchanged across all weeks.]
 - Use the same exercise entry for the same movement throughout.
+- Only suggest equipment in the available-equipment list.
+- Keep rep-reserve instructions on the relevant repetition-based working sets;
+  preserve duration targets for timed exercises.
 - Use consistent exercise names. Reuse matching library exercises; propose
   missing exercises as new library entries.
 - Write a short workout description summarizing its focus and specified effort.

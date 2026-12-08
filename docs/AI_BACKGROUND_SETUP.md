@@ -151,3 +151,19 @@ No migration or new credentials are required for batching. To opt out, set
 `AI_PROGRAM_BATCH_SIZE=1` on the Netlify Functions context and redeploy. Without
 that override, background jobs use two-workout batches. Test the same 16-session
 prompt in staging, record elapsed time, and compare all prescriptions before release.
+
+## Draft quality guards
+
+Generated descriptions that reproduce block/exercise lists are rejected for
+regeneration, not silently summarized, so constraints cannot be lost. Explicit
+coach-supplied descriptions remain intact. Rest fields drop repeated leading
+Rest labels without changing their duration or placement.
+
+When the prompt includes an explicit `Available equipment:` line, common
+free-weight alternatives in notes are narrowed to listed equipment. A mandatory
+unavailable variant is rejected instead of substituted. Without a clear
+inventory, the code does not invent one; provider instructions and coach review
+still apply. Isolated, AI-added rep-reserve sentences on timed exercises are
+removed; mixed instructions that cannot be safely separated are regenerated.
+Explicit coach instructions remain authoritative. These checks run for single
+workouts, program sessions, and batches, before preview/checkpoint acceptance.

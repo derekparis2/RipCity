@@ -72,12 +72,58 @@ export function validateDraft(raw, library, bindings = new Map()) {
       if (!Number.isInteger(exercise.sets) || exercise.sets < 1 || exercise.sets > 10) fail('Invalid set count.');
       return { exercise_template_id: template.id, requested_name: requested, name: template.name, input_type: template.input_type,
         description: template.description || '', video_url: template.video_url || '', exercise_order, new_exercise: newExercise,
-        sets: exercise.sets, reps: targetText(exercise.reps, 120, true, `${template.name}: reps/target`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`),
+        sets: exercise.sets, reps: targetText(exercise.reps, 120, true, `${template.name}: reps/target`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`).replace(/^(?:rest(?:\s*:\s*|\s+))+/i, '').trim(),
         coach_note: coachNote };
     });
     return { name, block_order, workout_exercises };
   });
   return { title, focus, description, estimated_minutes: raw.estimated_minutes, workout_blocks };
+}
+
+export function polishGeneratedWorkout(workout, prompt) {
+  const normalize = value => value.replace(/\s+/g, ' ').trim().toLowerCase();
+  const explicitDescription = /^\s*(?:workout\s+)?description\s*:/im.test(prompt) && normalize(prompt).includes(normalize(workout.description));
+  const descriptionIsList = /\bblock\s+[a-z]\s*:/i.test(workout.description) ||
+    ((workout.description.match(/\b\d+\s+sets?\b/gi) || []).length >= 3 && /\brest\s+\d/i.test(workout.description));
+  // Reject rather than silently summarizing: a dump may contain a constraint
+  // that the model forgot to put in its proper exercise field.
+  if (!explicitDescription && descriptionIsList) fail('AI repeated the exercise list in the workout description. Regenerate this workout with a short summary.');
+  const inventory = prompt.match(/(?:^|\n)\s*Available equipment\s*:\s*([^\n]+)/i)?.[1];
+  const weight = value => value.toLowerCase().replace(/s$/, '').replace(/^db$/, 'dumbbell');
+  const listed = inventory ? new Set((inventory.match(/\b(?:dumbbells?|kettlebells?|barbells?|db)\b/gi) || []).map(weight)) : null;
+  const available = listed && (listed.size || !/\b(?:free weights|weights|fully equipped|gym equipment)\b/i.test(inventory)) ? listed : null;
+  const rir = /\b(?:\d+\s+(?:reps?|repetitions?)\s+in\s+reserve|RIR\s*[~:=]?\s*\d+|\d+\s*RIR)\b/i;
+  const standaloneRir = /^(?:Leave\s+(?:(?:about|approximately)\s+)?\d+\s+(?:reps?|repetitions?)\s+in\s+reserve|(?:Leave\s+)?(?:~?\s*\d+\s*RIR|RIR\s*[:=~]?\s*\d+))[.!]?$/i;
+  function equipmentText(value) {
+    if (!available) return value;
+    const filtered = value.replace(/\b(dumbbells?|kettlebells?|barbells?)\s*(?:or|\/)\s*(dumbbells?|kettlebells?|barbells?)\b/gi, (full, first, second) => {
+      const firstAllowed = available.has(weight(first)); const secondAllowed = available.has(weight(second));
+      if (firstAllowed && secondAllowed) return full;
+      if (firstAllowed) return first;
+      if (secondAllowed) return second;
+      fail('AI suggested equipment outside the available equipment list. Regenerate this workout.');
+    });
+    if ((filtered.match(/\b(?:dumbbells?|kettlebells?|barbells?)\b/gi) || []).some(item => !available.has(weight(item)))) {
+      fail('AI suggested equipment outside the available equipment list. Regenerate this workout.');
+    }
+    return filtered;
+  }
+  workout.description = equipmentText(workout.description);
+  for (const block of workout.workout_blocks) for (const exercise of block.workout_exercises) {
+    // Named variants are mandatory prescriptions, not interchangeable options.
+    equipmentText(exercise.requested_name || exercise.name);
+    exercise.coach_note = equipmentText(exercise.coach_note);
+    if (exercise.new_exercise) exercise.new_exercise = { ...exercise.new_exercise,
+      equipment: equipmentText(exercise.new_exercise.equipment), description: equipmentText(exercise.new_exercise.description) };
+    const requested = exerciseNameKey(exercise.requested_name || exercise.name);
+    const explicitTimedRir = prompt.split('\n').some(line => rir.test(line) &&
+      (exerciseNameKey(line).includes(requested) || /\b(?:timed exercises|all exercises|warm.?ups?)\b/i.test(line)));
+    if (exercise.input_type === 'time' && rir.test(exercise.coach_note) && !explicitTimedRir) {
+      exercise.coach_note = exercise.coach_note.split(/(?<=[.!?])\s+/).filter(sentence => !standaloneRir.test(sentence.trim())).join(' ').trim();
+      if (rir.test(exercise.coach_note)) fail('AI applied a rep-reserve instruction to a timed exercise. Regenerate its notes without changing the timed target.');
+    }
+  }
+  return workout;
 }
 
 function revisionPayload(workout) {
@@ -267,6 +313,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
       instruction += isProgram && stage === 'plan'
         ? ` Write the program description in 1-2 short, coach-facing sentences about its stated goal and overall progression. Do not paste session briefs, exercise lists, the full schedule, or setup instructions into the description. Do not claim training benefits that were not requested.`
         : ` Write each workout description in 1-2 short, coach-facing sentences: summarize the training focus and the important session-level effort, format, or progression specified by the coach. Aim for roughly 200-350 characters, without padding. Preserve an explicitly supplied description instead of rewriting it. Never paste the block/exercise list or duplicate sets, reps, and rest prescriptions in the description; those belong in the exercise fields. Keep equipment and technique details in concise exercise notes. Include a requested session-wide effort target, using plain language such as "leave about 3 reps in reserve" only when that target was specified. Do not invent effort targets or benefits. Do not describe the AI process, fidelity, or assumptions with filler like "preserved exactly", "preserves the requested structure", "session assumes", or "AI Reliability Test program". If a real assumption needs coach review, state it once briefly in notes. Meaningful session-level constraints must still be preserved; do not drop prescription details just to shorten prose.`;
+      if (!isProgram || stage !== 'plan') instruction += ` Rest_time contains only the rest duration and placement (for example "60 seconds after both sides"), without a leading "Rest" label. Only suggest equipment in the coach's available-equipment list; a generic library entry listing alternatives does not authorize unavailable alternatives. Choose the available option explicitly in notes. Apply reps-in-reserve only to appropriate repetition-based working sets, not timed marching, warm-ups, or holds, unless the coach explicitly supplied that instruction for them. A session brief is planning data, not an explicitly supplied workout description: never copy the exercise list from a brief into the description. Use a short description even when the brief is detailed.`;
       const providerBindings = [...bindings.values()].map(entry => ({ requested_name: entry.requested_name,
         ...(entry.new_exercise ? { new_exercise: entry.new_exercise } : { template_id: `exercise_${library.findIndex(row => row.id === entry.exercise_template_id) + 1}` }) }));
       const allowedReferences = library.flatMap((entry, index) => [entry.id, `exercise_${index + 1}`]);
@@ -332,7 +379,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
           return batchSlots.map(slot => {
             const entry = draft.sessions.find(candidate => candidate.session_index === slot.session_index);
             if (!entry) fail('The AI batch returned the wrong session.');
-            const workout = validateDraft(entry.workout, library, bindings);
+            const workout = polishGeneratedWorkout(validateDraft(entry.workout, library, bindings), prompt);
             const day = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][slot.day_of_week - 1];
             workout.title = sessionTitle(workout.title, slot.week_number, day);
             for (const block of workout.workout_blocks) for (const exercise of block.workout_exercises) {
@@ -345,16 +392,17 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         return json({ mode: 'program', sessions });
       }
       if (isProgram && stage === 'session') {
-        const workout = validateGenerated(() => validateDraft(draft, library, bindings));
+        const workout = validateGenerated(() => polishGeneratedWorkout(validateDraft(draft, library, bindings), prompt));
         const day = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][session.day_of_week - 1];
         workout.title = sessionTitle(workout.title, session.week_number, day);
         return json({ mode: 'program', workout, draft: revisionPayload(workout), session_index: body.session_index, group_id: group?.id || null });
       }
       if (isProgram) {
         const program = validateGenerated(() => validateProgram(draft, library, body.options));
+        validateGenerated(() => program.workouts.forEach(workout => polishGeneratedWorkout(workout, prompt)));
         return json({ mode: 'program', draft: programRevisionPayload(program), program, group_id: group?.id || null });
       }
-      const workout = validateGenerated(() => validateDraft(draft, library));
+      const workout = validateGenerated(() => polishGeneratedWorkout(validateDraft(draft, library), prompt));
       // Return a whitelisted revision payload, never arbitrary provider properties.
       const cleanDraft = revisionPayload(workout);
       return json({ draft: cleanDraft, workout, group_id: group?.id || null });
