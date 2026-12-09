@@ -11,7 +11,6 @@ Training experience: [beginner / intermediate / advanced]
 Weeks: [number]
 Training days: [Monday, Tuesday, Thursday, Friday]
 Total workouts: [weeks × training days per week]
-Session duration: [minutes, including warm-up]
 Available equipment: [list]
 
 RULES FOR EVERY WORKOUT
@@ -33,7 +32,7 @@ RULES FOR EVERY WORKOUT
 WEEK 1 — MONDAY
 Workout name: [short descriptive name]
 Focus: [strength / power / conditioning / other]
-Duration: [minutes]
+Duration: [minutes, including warm-up]
 
 Block A — Warm-up
 Format: [straight sets / circuit]
