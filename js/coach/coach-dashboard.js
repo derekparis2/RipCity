@@ -17,6 +17,9 @@ let coachReviewGroups = [];
 let coachReviewGroupMemberships = [];
 let coachAttentionRows = [];
 let selectedCoachReviewRowIndex = null;
+let coachReviewLoadId = 0;
+let coachReviewVisibleCount = 5;
+let coachReviewFilterKey = null;
 
 const COACH_WEEKLY_HISTORY_WEEKS = 12;
 
@@ -716,14 +719,14 @@ async function loadCoachReviewGroups(facilityId) {
   return data || [];
 }
 
-async function loadRecentWorkoutAssignmentsForCoach(facilityId) {
+async function loadRecentWorkoutAssignmentsForCoach(facilityId, date = "") {
   return window.RipCityWorkoutData.loadAllRows(() => db
     .from("workout_assignments")
     .select(COACH_WORKOUT_ASSIGNMENT_SELECT.replace("workout:workouts (", "workout:workouts!inner ("))
     .eq("workout.facility_id", facilityId)
     .is("calendar_removed_at", null)
-    .gte("assigned_date", getWorkoutReviewHistoryStartString())
-    .lte("assigned_date", getEndOfWeekString())
+    .gte("assigned_date", date || getWorkoutReviewHistoryStartString())
+    .lte("assigned_date", date || getEndOfWeekString())
     .order("assigned_date", { ascending: false })
     .order("id", { ascending: false }));
 }
@@ -926,26 +929,36 @@ function getWorkoutReviewSearch() {
   return document.getElementById("coach-review-workout-search")?.value.trim().toLowerCase() || "";
 }
 
-function getFilteredWorkoutReviewRows(rows, searchTerm) {
-  if (!searchTerm) return rows;
-
+function getFilteredWorkoutReviewRows(rows, searchTerm, date = "", groupId = "all") {
   return rows.filter(row => {
+    if (date && row.assignment?.assigned_date !== date) return false;
+    if (groupId !== "all" && !row.groupSummaries.some(group => group.id === groupId) &&
+        !(row.assignments || [row.assignment]).some(assignment =>
+          assignment?.target_type === "group" && assignment.target_group_id === groupId)) return false;
     const searchableText = [
       row.workout?.title,
       row.workout?.focus,
       row.targetLabel,
+      ...row.groupSummaries.map(group => group.name),
       row.assignment?.assigned_date,
       window.RipCityWorkoutData.formatDateLabel(row.assignment?.assigned_date)
     ].filter(Boolean).join(" ").toLowerCase();
-
-    return searchableText.includes(searchTerm);
+    return !searchTerm || searchableText.includes(searchTerm);
   });
+}
+
+function getMatchingCoachReviewRows() {
+  return getFilteredWorkoutReviewRows(coachWorkoutReviewRows, getWorkoutReviewSearch(),
+    document.getElementById("coach-review-date-filter")?.value || "",
+    document.getElementById("coach-review-group-filter")?.value || "all");
 }
 
 async function refreshCoachWorkoutReview() {
   const list = document.getElementById("coach-workout-review-list");
   if (!list || !coachAccess || !window.RipCityAccess.isModuleEnabled(coachAccess.facilityConfig, "workouts")) return;
 
+  const loadId = ++coachReviewLoadId;
+  const date = document.getElementById("coach-review-date-filter")?.value || "";
   showCoachWorkoutReviewMessage("Loading workout completion...");
 
   try {
@@ -955,11 +968,12 @@ async function refreshCoachWorkoutReview() {
     const groupMemberships = await loadFacilityGroupMemberships(
       members.map(member => member.memberProfileId)
     );
-    const assignments = await loadRecentWorkoutAssignmentsForCoach(facilityId);
+    const assignments = await loadRecentWorkoutAssignmentsForCoach(facilityId, date);
     const logs = await window.RipCityWorkoutData.loadSetLogsForAssignments(
       assignments.map(assignment => assignment.id)
     );
 
+    if (loadId !== coachReviewLoadId) return;
     coachReviewMembers = members;
     coachReviewGroups = groups;
     coachReviewGroupMemberships = groupMemberships;
@@ -972,14 +986,15 @@ async function refreshCoachWorkoutReview() {
       groups
     );
 
-    if (!coachWorkoutReviewRows.some(row => row.originalIndex === selectedCoachReviewRowIndex)) {
-      selectedCoachReviewRowIndex = coachWorkoutReviewRows[0]?.originalIndex ?? null;
-    }
+    selectedCoachReviewRowIndex = null;
+    coachReviewVisibleCount = 5;
+    renderCoachReviewGroupFilter();
     renderCoachWorkoutPicker();
     renderCoachWorkoutReview();
     showCoachWorkoutReviewMessage("");
   } catch (error) {
     console.error(error);
+    if (loadId !== coachReviewLoadId) return;
     showCoachWorkoutReviewMessage(error.message || "Could not load workout completion.", true);
     list.innerHTML = `<div class="empty-state">Could not load workout completion.</div>`;
   }
@@ -993,37 +1008,32 @@ function renderCoachWorkoutPicker() {
   const picker = document.getElementById("coach-review-workout-picker");
   if (!picker) return;
 
-  const matches = getFilteredWorkoutReviewRows(coachWorkoutReviewRows, getWorkoutReviewSearch());
+  const matches = getMatchingCoachReviewRows();
   if (!matches.some(row => row.originalIndex === selectedCoachReviewRowIndex)) {
-    selectedCoachReviewRowIndex = matches[0]?.originalIndex ?? null;
+    selectedCoachReviewRowIndex = null;
   }
 
   picker.disabled = !matches.length;
   picker.innerHTML = matches.length
-    ? matches.map(row => `
+    ? `<option value="">All matching workouts (${matches.length})</option>` + matches.map(row => `
         <option value="${row.originalIndex}">
           ${window.RipCityUI.text(row.workout?.title, "Untitled Workout")} — ${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(row.assignment.assigned_date))} — ${window.RipCityUI.text(row.targetLabel)}
         </option>
       `).join("")
     : `<option value="">No assigned workouts match</option>`;
 
-  if (selectedCoachReviewRowIndex !== null) {
-    picker.value = String(selectedCoachReviewRowIndex);
-  }
-
-  renderCoachReviewGroupFilter();
+  picker.value = selectedCoachReviewRowIndex === null ? "" : String(selectedCoachReviewRowIndex);
 }
 
 function renderCoachReviewGroupFilter() {
   const filter = document.getElementById("coach-review-group-filter");
   if (!filter) return;
 
-  const selectedRow = getSelectedCoachReviewRow();
   const currentValue = filter.value;
-  const groups = selectedRow?.groupSummaries || [];
-  filter.disabled = !groups.length;
+  const groups = coachReviewGroups;
+  filter.disabled = false;
   filter.innerHTML = `
-    <option value="all">All assigned members</option>
+    <option value="all">All groups</option>
     ${groups.map(group => `<option value="${window.RipCityUI.attr(group.id)}">${window.RipCityUI.text(group.name)}</option>`).join("")}
   `;
   filter.value = groups.some(group => group.id === currentValue) ? currentValue : "all";
@@ -1031,23 +1041,43 @@ function renderCoachReviewGroupFilter() {
 
 function renderCoachWorkoutReview() {
   const list = document.getElementById("coach-workout-review-list");
-  const row = getSelectedCoachReviewRow();
-
-  if (!row) {
-    list.innerHTML = `<div class="empty-state">${coachWorkoutReviewRows.length ? "No assigned workouts match your search. Try a different date or clear your search." : `No workouts assigned yet. <a href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("coach-programming.html?view=calendar"))}">Open Workout Planner</a> to schedule your first workout.`}</div>`;
-    return;
-  }
-
+  if (!list) return;
+  let rows = getMatchingCoachReviewRows();
+  if (selectedCoachReviewRowIndex !== null) rows = rows.filter(row => row.originalIndex === selectedCoachReviewRowIndex);
   const groupId = document.getElementById("coach-review-group-filter")?.value || "all";
   const memberSearch = document.getElementById("coach-review-member-search")?.value.trim().toLowerCase() || "";
-  const groupSummary = row.groupSummaries.find(group => group.id === groupId);
-  const sourceMembers = groupSummary ? groupSummary.members : row.assignedMembers;
-  const members = sourceMembers.filter(member =>
-    !memberSearch || `${member.name || ""} ${member.sport || ""}`.toLowerCase().includes(memberSearch)
-  );
-
-  renderCoachWorkoutReviewList(list, [{ ...row, displayMembers: members }], "No members match your search.");
-
+  const search = getWorkoutReviewSearch();
+  const filterKey = JSON.stringify([document.getElementById("coach-review-date-filter")?.value || "",
+    groupId, search, memberSearch, selectedCoachReviewRowIndex]);
+  if (filterKey !== coachReviewFilterKey) {
+    coachReviewFilterKey = filterKey;
+    coachReviewVisibleCount = 5;
+  }
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty-state">${coachWorkoutReviewRows.length || document.getElementById("coach-review-date-filter")?.value
+      ? "No assigned workouts match these filters. Change the date, group, or search."
+      : `No workouts assigned yet. <a href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("coach-programming.html?view=calendar"))}">Open Workout Planner</a> to schedule your first workout.`}</div>`;
+    return;
+  }
+  const displayRows = rows.map(row => {
+    const groupSummary = row.groupSummaries.find(group => group.id === groupId);
+    const sourceMembers = groupId === "all" ? row.assignedMembers : groupSummary?.members || [];
+    return { ...row, displayMembers: sourceMembers.filter(member =>
+      !memberSearch || `${member.name || ""} ${member.sport || ""}`.toLowerCase().includes(memberSearch)) };
+  }).filter(row => !memberSearch || row.displayMembers.length);
+  const visibleRows = search || memberSearch ? displayRows : displayRows.slice(0, coachReviewVisibleCount);
+  renderCoachWorkoutReviewList(list, visibleRows, "No members match your search.");
+  if (visibleRows.length < displayRows.length) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "outline-btn";
+    more.textContent = `Load more workouts (${visibleRows.length} of ${displayRows.length} shown)`;
+    more.addEventListener("click", () => {
+      coachReviewVisibleCount += 5;
+      renderCoachWorkoutReview();
+    });
+    list.append(more);
+  }
   bindCoachWorkoutDetailButtons();
 }
 
@@ -1178,6 +1208,8 @@ function bindCoachWorkoutDetailButtons() {
       const filter = document.getElementById("coach-review-group-filter");
       if (!filter) return;
       filter.value = button.dataset.reviewGroup;
+      selectedCoachReviewRowIndex = null;
+      renderCoachWorkoutPicker();
       renderCoachWorkoutReview();
     });
   });
@@ -1548,15 +1580,19 @@ document.addEventListener("DOMContentLoaded", () => {
     ?.addEventListener("change", event => {
       selectedCoachReviewRowIndex = event.target.value === "" ? null : Number(event.target.value);
       document.getElementById("coach-review-member-search").value = "";
-      renderCoachReviewGroupFilter();
       renderCoachWorkoutReview();
     });
 
-  ["coach-review-group-filter", "coach-review-member-search"].forEach(id => {
-    document
-      .getElementById(id)
-      ?.addEventListener("input", renderCoachWorkoutReview);
+  document.getElementById("coach-review-date-filter")?.addEventListener("change", () => {
+    selectedCoachReviewRowIndex = null;
+    refreshCoachWorkoutReview();
   });
+  document.getElementById("coach-review-group-filter")?.addEventListener("change", () => {
+    selectedCoachReviewRowIndex = null;
+    renderCoachWorkoutPicker();
+    renderCoachWorkoutReview();
+  });
+  document.getElementById("coach-review-member-search")?.addEventListener("input", renderCoachWorkoutReview);
 
   document
     .getElementById("coach-logout-btn")

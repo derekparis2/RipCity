@@ -1486,15 +1486,22 @@ function renderWorkoutCalendarMonth() {
           const isToday = dateKey === getTodayString();
           const hasTestingDay = window.RipCityTestingDateKeys?.has(dateKey) || false;
           const firstWorkoutTitle = cell.assignments[0]?.workout?.title;
+          const summaries = cell.assignments.map(getMemberCalendarWorkoutSummary);
+          const finishedCount = summaries.filter(summary => summary.isComplete).length;
+          const completedSets = summaries.reduce((total, summary) => total + summary.completedSets, 0);
+          const totalSets = summaries.reduce((total, summary) => total + summary.totalSets, 0);
+          const hasProgress = summaries.some(summary => summary.completedSets > 0 || summary.hasActivity);
+          const progressPercent = totalSets > 0 ? Math.min(100, Math.round(completedSets / totalSets * 100)) : 0;
+          const allFinished = cell.assignments.length > 0 && finishedCount === cell.assignments.length;
 
           return `
             <button
-              class="future-calendar-cell ${cell.assignments.length ? "has-workout" : ""} ${hasTestingDay ? "has-testing-day" : ""} ${isSelected ? "is-selected" : ""} ${isToday ? "is-today" : ""}"
+              class="future-calendar-cell ${cell.assignments.length ? "has-workout" : ""} ${allFinished ? "is-workout-finished" : ""} ${hasTestingDay ? "has-testing-day" : ""} ${isSelected ? "is-selected" : ""} ${isToday ? "is-today" : ""}"
               type="button"
               data-workout-calendar-date="${window.RipCityUI.attr(dateKey)}"
-              aria-label="${window.RipCityUI.attr(`${formatCalendarAriaLabel(dateKey, cell.assignments.length)}${hasTestingDay ? ", Testing Day" : ""}`)}"
+              aria-label="${window.RipCityUI.attr(`${formatCalendarAriaLabel(dateKey, cell.assignments.length)}${finishedCount ? `, ${finishedCount} of ${cell.assignments.length} workouts finished` : ""}${hasProgress && !allFinished ? `, in progress, ${completedSets} of ${totalSets} sets complete` : ""}${hasTestingDay ? ", Testing Day" : ""}`)}"
             >
-              <span class="future-calendar-date">${cell.day}</span>
+              <span class="future-calendar-date">${cell.day}${allFinished ? `<span class="future-calendar-finished" aria-hidden="true">✓</span>` : hasProgress ? `<span class="future-calendar-progress" style="--workout-progress: ${progressPercent}%" aria-hidden="true"></span>` : ""}</span>
               ${cell.assignments.length ? `
                 <span class="future-calendar-workout">
                   ${window.RipCityUI.text(firstWorkoutTitle, "Workout")}
@@ -1551,22 +1558,28 @@ function renderWorkoutCalendarDay() {
   list.innerHTML = selectedAssignments.map(assignment => renderWorkoutCalendarRow(assignment)).join("");
 }
 
+function getMemberCalendarWorkoutSummary(assignment) {
+  return window.RipCityWorkoutData.summarizeSetLogs(
+    workoutCalendarLogs.filter(log => log.workout_assignment_id === assignment.id), assignment.workout
+  );
+}
+
 function renderWorkoutCalendarRow(assignment) {
   const workout = assignment.workout;
-  const assignmentLogs = workoutCalendarLogs.filter(log => log.workout_assignment_id === assignment.id);
-  const summary = window.RipCityWorkoutData.summarizeSetLogs(assignmentLogs, workout);
+  const summary = getMemberCalendarWorkoutSummary(assignment);
   const today = getTodayString();
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Continue Workout" : "Open Workout";
+  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Resume Workout" : "Open Workout";
 
   return `
-    <article class="workout-history-card compact-workout-row">
+    <article class="workout-history-card compact-workout-row ${summary.isComplete ? "is-finished" : ""}">
       <div class="workout-history-main">
         <div>
           <p class="eyebrow">${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(assignment.assigned_date))}</p>
           <h4>${window.RipCityUI.text(workout?.title, "Untitled Workout")}</h4>
+          ${summary.isComplete ? `<span class="workout-finished-badge"><span aria-hidden="true">✓</span> Finished</span>` : ""}
           <p>${window.RipCityUI.text(assignment.calendar_removed_at ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
           <small>Assigned by ${window.RipCityUI.text(window.RipCityWorkoutData.getAssignmentAssignerName(assignment))}</small>
         </div>

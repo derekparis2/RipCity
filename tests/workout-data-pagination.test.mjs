@@ -63,7 +63,7 @@ coach.db={from(table){
     select(value){assert.match(value,/workout:workouts!inner/);return this;},
     is(column,value){assert.equal(column,'calendar_removed_at');assert.equal(value,null);return this;},
     eq(key,value){query[key]=value;return this;},
-    gte(){return this;},lte(){return this;},order(){return this;},
+    gte(key,value){query["from:"+key]=value;return this;},lte(key,value){query["to:"+key]=value;return this;},order(){return this;},
     async range(start,end){assignmentRequests.push({...query,start});return {data:assignments.filter(row=>row.workout.facility_id===query['workout.facility_id']).slice(start,end+1),error:null};}
   };
 }};
@@ -72,3 +72,9 @@ const coachAssignments=await coach.loadRecentWorkoutAssignmentsForCoach('facilit
 assert.equal(coachAssignments.length,450,'coach review keeps assignments after row 300');
 assert.ok(assignmentRequests.every(request=>request['workout.facility_id']==='facility'),'every page scopes the facility at the server');
 assert.equal(coach.getMemberCompletionStatus({summary:{...summary,isComplete:true}}),'complete');
+
+assert.ok(assignmentRequests.every(request => request['from:assigned_date'] === '2026-09-01' && request['to:assigned_date'] === '2026-11-29'), 'blank date retains recent-history bounds');
+assignmentRequests.length = 0;
+await coach.loadRecentWorkoutAssignmentsForCoach('facility', '2026-01-12');
+assert.ok(assignmentRequests.length > 0);
+assert.ok(assignmentRequests.every(request => request['from:assigned_date'] === '2026-01-12' && request['to:assigned_date'] === '2026-01-12'), 'a chosen date loads that exact day outside the recent window');

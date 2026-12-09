@@ -20,6 +20,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=1">
   <meta name="apple-mobile-web-app-title" content="OneBetter">
   <link rel="manifest" href="/site.webmanifest?v=1">
+  <link rel="stylesheet" href="css/ai-jobs.css?v=inbox-controls-3" />
 </head>
 
 <body class="auth-body coach-dashboard-page">
@@ -222,30 +223,36 @@
         <p id="coach-workout-review-message" class="auth-message"></p>
 
         <div class="coach-review-workout-picker">
+          <label>
+            Date
+            <input type="date" id="coach-review-date-filter" />
+          </label>
+          <label>
+            Group
+            <select id="coach-review-group-filter">
+              <option value="all">All groups</option>
+            </select>
+          </label>
+        </div>
+        <p class="helper-text">Choose a date, or leave it blank to browse recent workouts.</p>
+
+        <div class="coach-review-workout-picker">
           <label class="coach-review-workout-search">
             Find Assigned Workout
             <input type="search" id="coach-review-workout-search" placeholder="Type a workout, group, or date..." autocomplete="off" />
           </label>
-
           <label>
             Workout Assignment
             <select id="coach-review-workout-picker">
-              <option value="">Loading assigned workouts...</option>
+              <option value="">All matching workouts</option>
             </select>
           </label>
         </div>
 
         <div class="coach-review-member-tools">
           <label>
-            View Group
-            <select id="coach-review-group-filter" disabled>
-              <option value="all">All assigned members</option>
-            </select>
-          </label>
-
-          <label>
             Find Member
-            <input type="search" id="coach-review-member-search" placeholder="Search this workout's members..." autocomplete="off" />
+            <input type="search" id="coach-review-member-search" placeholder="Search matching workouts' members..." autocomplete="off" />
           </label>
         </div>
 
@@ -262,10 +269,11 @@
   <script src="js/shared/supabaseClient.js?domain=onebetter-1&amp;errors=visible-feedback-1"></script>
   <script src="js/shared/ui-utils.js?errors=visible-feedback-1"></script>
   <script src="js/coach/coach-nav.js?v=program-creator-1&amp;navigation=facility-context-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;shell=staff-profile-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/shared/ai-jobs.js?v=inbox-controls-4"></script>
   <script src="js/shared/access-control.js?v=auth-reliability-3&amp;review=platform-stats-3&amp;navigation=facility-context-3&amp;shell=staff-profile-1&amp;errors=visible-feedback-1&amp;support=expiry-calendar-1"></script>
-  <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1"></script>
+  <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=2"></script>
   <script src="js/shared/attention-rules.js?v=coach-attention-1&amp;errors=visible-feedback-1"></script>
-  <script src="js/coach/coach-dashboard.js?v=attention-habits-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1"></script>
+  <script src="js/coach/coach-dashboard.js?v=attention-habits-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=3"></script>
   <script src="js/coach/coach-announcements.js?v=announcement-attribution-1&amp;review=platform-stats-3&amp;errors=visible-feedback-1"></script>
 </body>
 </html>

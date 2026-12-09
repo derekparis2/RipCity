@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=workout-page-links-1&amp;review=flexible-platform-2&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;layout=outlined-tabs-5&amp;feedback=visible-errors-1&amp;polish=member-readiness-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;goals=inline-checkin-2" />
+  <link rel="stylesheet" href="css/styles.css?v=workout-page-links-1&amp;draft-edit=4&amp;review=flexible-platform-2&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;layout=outlined-tabs-5&amp;feedback=visible-errors-1&amp;polish=member-readiness-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;goals=inline-checkin-2" />
   <link rel="stylesheet" href="css/facility-styles.css?v=facility-styles-12&amp;workflow=performance-2&amp;support=expiry-calendar-1&amp;schedule=edit-1" />
   <link rel="stylesheet" href="css/app-layout.css?v=consistent-spacing-4" />
   <script src="js/shared/feedback.js?v=visible-errors-1"></script>
@@ -18,7 +18,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=1">
   <meta name="apple-mobile-web-app-title" content="OneBetter">
   <link rel="manifest" href="/site.webmanifest?v=1">
-  <link rel="stylesheet" href="css/ai-workout.css?v=programs-3">
+  <link rel="stylesheet" href="css/ai-workout.css?compact=9&amp;progress=2&amp;v=programs-3">
+  <link rel="stylesheet" href="css/ai-jobs.css?v=inbox-controls-3" />
 </head>
 <body class="auth-body">
   <main class="app-shell coach-page coach-programming-page">
@@ -141,9 +142,13 @@
               <label><input type="checkbox" value="3" checked>Wed</label><label><input type="checkbox" value="4">Thu</label>
               <label><input type="checkbox" value="5" checked>Fri</label><label><input type="checkbox" value="6">Sat</label><label><input type="checkbox" value="7">Sun</label>
             </fieldset>
-            <small>Up to 8 weeks, 32 sessions, and 32 distinct workouts. Each scheduled session is generated separately; large programs can take several minutes.</small>
+            <small>Up to 8 weeks, 32 sessions, and 32 distinct workouts. Every workout is previewed before approval. Large programs can take several minutes.</small>
           </div>
-          <label for="ai-workout-prompt">Program or changes</label>
+          <div class="ai-prompt-heading">
+            <label for="ai-workout-prompt">Program or changes</label>
+            <button class="outline-btn small-inline-btn" type="button" id="ai-prompt-format-copy">Copy prompt format</button>
+          </div>
+          <p id="ai-prompt-format-status" class="ai-prompt-format-status" role="status" aria-live="polite"></p>
           <textarea id="ai-workout-prompt" rows="3" placeholder="Build a four-week strength program using dumbbells, with 45-minute sessions."></textarea>
           <small>Use training requirements only. Don’t include names, health details, or private member records. Free-tier requests may be used by Google to improve its products.</small>
           <div class="ai-workout-actions">
@@ -180,16 +185,19 @@
   <script src="js/shared/supabaseClient.js?domain=onebetter-1&amp;errors=visible-feedback-1"></script>
   <script src="js/shared/ui-utils.js?errors=visible-feedback-1"></script>
   <script src="js/coach/coach-nav.js?v=program-creator-1&amp;navigation=facility-context-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;shell=staff-profile-1&amp;errors=visible-feedback-1"></script>
+  <script src="js/shared/ai-jobs.js?v=inbox-controls-4"></script>
   <script src="js/shared/access-control.js?v=auth-reliability-3&amp;review=flexible-platform-2&amp;navigation=facility-context-3&amp;shell=staff-profile-1&amp;errors=visible-feedback-1&amp;support=expiry-calendar-1"></script>
   <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/core.js?errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/data.js?errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/exercise-library.js?ai=programs-3&amp;errors=visible-feedback-1"></script>
   <script src="js/coach/workouts/assignments.js?v=workflow-hotfix-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/history.js?v=programming-page-1&amp;workflow=performance-2&amp;errors=visible-feedback-1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/programs.js?v=linked-programs-1&amp;feedback=visible-errors-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;schedule=edit-1"></script>
   <script src="js/coach/workouts/programming-calendar.js?v=calendar-title-cards-2&amp;errors=visible-feedback-1&amp;sam-review=1&amp;schedule=edit-1"></script>
-  <script src="js/coach/workouts/ai-program-generation.js?v=auto-retry-3"></script>
-  <script src="js/coach/workouts/ai-draft.js?v=auto-retry-7"></script>
-  <script src="js/coach/workouts/programming-page.js?v=calendar-filters-1&amp;ai=page-split-4&amp;errors=visible-feedback-1"></script>
+  <script src="js/coach/workouts/ai-program-generation.js?v=four-workout-batches-8"></script>
+  <script src="js/coach/workouts/ai-prompt-format.js?v=prompt-format-2"></script>
+  <script src="js/coach/workouts/ai-draft.js?v=exercise-library-19"></script>
+  <script src="js/coach/workouts/programming-page.js?v=program-library-2&amp;ai=page-split-4&amp;errors=visible-feedback-1"></script>
 </body>
 </html>
