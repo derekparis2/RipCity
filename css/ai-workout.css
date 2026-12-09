@@ -83,3 +83,9 @@
 .ai-prompt-heading button { padding: 5px 9px; font-size: 12px; }
 .ai-prompt-format-status { margin: 4px 0; font-size: 12px; color: var(--muted); }
 .ai-prompt-format-status:empty { display: none; }
+
+.ai-draft-exercise-search { position: relative; }
+.ai-draft-search-results[hidden] { display: none; }
+.ai-draft-search-results { background: var(--surface); border-color: var(--border); }
+#ai-workout-preview .ai-draft-search-results button { font-size: 13px; padding: 8px 10px; }
+#ai-workout-preview .ai-draft-field[hidden] { display: none; }

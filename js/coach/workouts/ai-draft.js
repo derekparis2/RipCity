@@ -2,6 +2,7 @@
 (() => {
   let result = null;
   let busy = false;
+  let exerciseSearchCommits = [];
   let programJob = null;
   let controller = null;
   let checkpointKey = null;
@@ -39,9 +40,53 @@
   function render() {
     const preview = node('ai-workout-preview');
     preview.replaceChildren();
+    exerciseSearchCommits = [];
     if (!result) { preview.hidden = true; node('ai-workout-use').hidden = true; node('ai-workout-discard').hidden = !programJob && !backgroundJobId; return; }
     const refreshers = [];
     const add = (tag, text, parent = preview) => { const element = document.createElement(tag); element.textContent = text; parent.append(element); return element; };
+    function exerciseSearch(parent, labelText, library, initial = '', onChange = null) {
+      const wrapper = add('div', '', parent); wrapper.className = 'ai-draft-exercise-search';
+      const label = add('label', '', wrapper); label.className = 'ai-draft-field'; add('span', labelText, label);
+      const input = add('input', '', label); input.type = 'text'; input.value = initial; input.maxLength = 120;
+      input.placeholder = 'Type an exercise name'; input.autocomplete = 'off';
+      const suggestions = add('div', '', wrapper); suggestions.className = 'exercise-template-suggestions ai-draft-search-results'; suggestions.hidden = true;
+      const normalize = value => value.trim().toLowerCase().replace(/\s+/g, ' ');
+      const selected = () => {
+        const name = input.value.trim();
+        if (!name || name.length > 120) return null;
+        return library.find(template => normalize(template.name) === normalize(name)) || { id: null, name, input_type: 'weight_reps' };
+      };
+      let committed = initial;
+      function commit() {
+        if (busy || !onChange || input.value === committed) return;
+        const template = selected();
+        input.setCustomValidity(template ? '' : 'Enter an exercise name (up to 120 characters).');
+        if (!template) return;
+        committed = input.value = template.name; onChange(template);
+      }
+      exerciseSearchCommits.push(commit);
+      function search() {
+        suggestions.replaceChildren();
+        const query = normalize(input.value);
+        const matches = query ? library.filter(template => normalize(template.name).includes(query))
+          .sort((a,b) => Number(normalize(b.name).startsWith(query)) - Number(normalize(a.name).startsWith(query)) || a.name.localeCompare(b.name)).slice(0,8) : [];
+        for (const template of matches) {
+          const choice = add('button', template.name, suggestions); choice.type = 'button'; choice.className = 'exercise-template-suggestion';
+          choice.addEventListener('click', () => { if (busy) return; input.value = template.name; input.setCustomValidity(''); suggestions.hidden = true; commit(); });
+          choice.addEventListener('keydown', event => { if (event.key === 'Escape') { suggestions.hidden = true; input.focus(); } });
+        }
+        suggestions.hidden = matches.length === 0;
+      }
+      input.addEventListener('input', () => { input.setCustomValidity(input.value.trim() && input.value.trim().length <= 120 ? '' : onChange ? 'Enter an exercise name.' : ''); search(); });
+      input.addEventListener('focus', search);
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Escape') suggestions.hidden = true;
+        if (event.key === 'ArrowDown' && !suggestions.hidden) { event.preventDefault(); suggestions.querySelectorAll('button')[0]?.focus(); }
+        if (event.key === 'Enter') { event.preventDefault(); commit(); suggestions.hidden = true; }
+      });
+      return { input, selected, clear() { input.value = ''; input.setCustomValidity(''); suggestions.hidden = true; } };
+    }
     // Edit the normalized preview and approval payload together. Library sources
     // remain unchanged; changing a prescription never creates a new exercise.
     function field(parent, label, current, raw, key, { max = 120, required = false, numeric = false, min = 1, upper = 10, multiline = false, onChange = null } = {}) {
@@ -63,6 +108,7 @@
         onChange?.(value); refreshers.forEach(refresh => refresh()); checkpoint();
         message('Draft updated. Nothing has been saved or assigned.');
       });
+      return input;
     }
     function renderWorkout(workout, parent, index = null, summary = null) {
       const raw = index === null ? result.draft : result.draft?.workouts?.[index];
@@ -109,23 +155,19 @@
           const label = add('label', '', form); label.className = 'ai-draft-field'; add('span', 'Block name', label);
           name = add('input', '', label); name.type = 'text'; name.maxLength = 80; name.value = `Block ${workout.workout_blocks.length + 1}`;
         }
-        const label = add('label', '', form); label.className = 'ai-draft-field';
-        add('span', block ? 'Exercise to add' : 'First exercise', label);
-        const picker = add('select', '', label);
-        const placeholder = add('option', 'Choose a library exercise', picker); placeholder.value = '';
         const library = typeof exerciseTemplates === 'undefined' ? [] : exerciseTemplates;
-        for (const template of library) { const option = add('option', template.name, picker); option.value = template.id; }
+        const picker = exerciseSearch(form, block ? 'Exercise to add' : 'First exercise', library);
         const actions = add('div', '', form); actions.className = 'ai-draft-add-actions';
         const button = add('button', block ? 'Add exercise' : 'Add block', actions); button.type = 'button'; button.className = 'outline-btn small-inline-btn';
         const cancel = add('button', 'Cancel', actions); cancel.type = 'button'; cancel.className = 'outline-btn small-inline-btn';
-        cancel.addEventListener('click', () => { container.open = false; picker.value = ''; });
+        cancel.addEventListener('click', () => { container.open = false; picker.clear(); });
         button.addEventListener('click', () => {
           if (busy || !validPreview()) return;
           if (exerciseCount() >= 30 || block && block.workout_exercises.length >= 10 || !block && workout.workout_blocks.length >= 8) {
             message('A draft supports up to 8 blocks, 10 exercises per block, and 30 exercises per workout.', true); return;
           }
-          const template = library.find(item => item.id === picker.value);
-          if (!template) { message('Choose a library exercise first.', true); return; }
+          const template = picker.selected();
+          if (!template) { message('Enter an exercise name first.', true); return; }
           const blockName = name?.value.trim();
           if (!block && (!blockName || blockName.length > 80)) { message('Enter a block name (up to 80 characters).', true); return; }
           let targetBlock = block; let rawBlock = block ? raw.blocks[blockIndex] : null;
@@ -136,10 +178,10 @@
           }
           const exercise = { name: template.name, requested_name: template.name, exercise_template_id: template.id,
             input_type: template.input_type, description: template.description || '', video_url: template.video_url || '',
-            is_unilateral: Boolean(template.is_unilateral), new_exercise: null, sets: 1, reps: '', tempo: '', rest_time: '', coach_note: '',
+            is_unilateral: Boolean(template.is_unilateral), new_exercise: template.id ? null : { name: template.name, input_type: template.input_type, description: '', equipment: '', category: '' }, sets: 1, reps: '', tempo: '', rest_time: '', coach_note: '',
             exercise_order: targetBlock.workout_exercises.length, draft_added: true };
           targetBlock.workout_exercises.push(exercise);
-          rawBlock.exercises.push({ template_id: template.id, requested_name: template.name, is_unilateral: exercise.is_unilateral,
+          rawBlock.exercises.push({ ...(exercise.new_exercise ? { new_exercise: { ...exercise.new_exercise } } : { template_id: template.id }), requested_name: template.name, is_unilateral: exercise.is_unilateral,
             sets: 1, reps: '', tempo: '', rest_time: '', coach_note: '' });
           refreshWorkout(workout.workout_blocks.indexOf(targetBlock), targetBlock.workout_exercises.length - 1);
           message('Added to the draft. Set the target and review its prescription before approval.');
@@ -162,43 +204,49 @@
           const controls = add('div', '', row); controls.className = 'ai-draft-exercise-controls';
           const source = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
           const library = typeof exerciseTemplates === 'undefined' ? [] : exerciseTemplates;
-          if (source && library.length) {
-            const label = add('label', '', controls); label.className = 'ai-draft-field';
-            add('span', 'Exercise', label);
-            const picker = add('select', '', label);
-            const current = add('option', `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''}`, picker);
-            current.value = ''; current.selected = true;
-            for (const template of library) {
-              if (template.id === exercise.exercise_template_id) continue;
-              const option = add('option', template.name, picker); option.value = template.id;
-            }
-            picker.addEventListener('change', () => {
-              if (busy) return;
-              const template = library.find(item => item.id === picker.value);
-              if (!template) return;
-              const inputChanged = template.input_type !== exercise.input_type;
+          let targetInput, noteInput, sideToggle, typePicker, typeLabel;
+          if (source) {
+            exerciseSearch(controls, 'Exercise', library, exercise.name, template => {
+              const type = template.id ? template.input_type : exercise.input_type || 'weight_reps';
+              const inputChanged = type !== exercise.input_type;
+              const proposed = template.id ? null : { name: template.name, input_type: type, description: '', equipment: '', category: '' };
               Object.assign(exercise, { exercise_template_id: template.id, requested_name: template.name,
-                name: template.name, input_type: template.input_type, new_exercise: null,
-                description: template.description || '', video_url: template.video_url || '', coach_note: '', is_unilateral: Boolean(template.is_unilateral) });
-              source.template_id = template.id; delete source.new_exercise;
+                name: template.name, input_type: type, new_exercise: proposed,
+                description: template.description || '', video_url: template.video_url || '', coach_note: '',
+                is_unilateral: template.id ? Boolean(template.is_unilateral) : Boolean(exercise.is_unilateral) });
+              if (proposed) { delete source.template_id; source.new_exercise = { ...proposed }; }
+              else { source.template_id = template.id; delete source.new_exercise; }
               source.requested_name = template.name; source.coach_note = ''; source.is_unilateral = exercise.is_unilateral;
-              if (inputChanged) { exercise.reps = ''; source.reps = ''; }
-              result.locally_edited = true; checkpoint(); render();
-              for (const detail of preview.querySelectorAll('details')) {
-                if (detail.dataset.previewWorkout === String(index) || detail.dataset.workoutIndex === String(index) && detail.dataset.blockIndex === String(blockIndex) && detail.dataset.exerciseIndex === String(exerciseIndex)) detail.open = true;
-              }
-              lock(false); message('Exercise changed for this workout. Review its target and add any new coach notes before saving.');
+              if (inputChanged) { exercise.reps = ''; source.reps = ''; if (targetInput) targetInput.value = ''; }
+              if (noteInput) noteInput.value = '';
+              if (sideToggle) sideToggle.checked = exercise.is_unilateral;
+              if (typeLabel) typeLabel.hidden = !proposed;
+              if (typePicker) typePicker.value = type;
+              result.locally_edited = true; refreshers.forEach(refresh => refresh()); checkpoint();
+              message(proposed ? 'New exercise kept in the draft. Review its tracking type and target; it will be created only on approval.' : 'Library exercise selected. Review its target and notes.');
             });
-          } else add('h5', `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''}`, controls);
+            typeLabel = add('label', '', controls); typeLabel.className = 'ai-draft-field'; typeLabel.hidden = !exercise.new_exercise;
+            add('span', 'Tracking', typeLabel); typePicker = add('select', '', typeLabel);
+            for (const [value, text] of [['weight_reps','Weight + Reps'],['band_color','Band + Reps'],['time','Time'],['distance','Distance'],['completion','Completion'],['custom','Custom']]) {
+              const option = add('option', text, typePicker); option.value = value; option.selected = value === exercise.input_type;
+            }
+            typePicker.value = exercise.input_type;
+            typePicker.addEventListener('change', () => {
+              if (busy || !exercise.new_exercise) return;
+              exercise.input_type = typePicker.value; exercise.new_exercise.input_type = typePicker.value; source.new_exercise.input_type = typePicker.value;
+              exercise.reps = ''; source.reps = ''; if (targetInput) targetInput.value = '';
+              result.locally_edited = true; refreshers.forEach(refresh => refresh()); checkpoint(); message('Tracking type changed. Enter the target for this exercise.');
+            });
+          } else add('h5', exercise.name, controls);
           const prescription = add('div', '', controls); prescription.className = 'ai-draft-prescription';
           const rawExercise = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
           field(prescription, 'Sets', exercise, rawExercise, 'sets', { numeric: true, required: true });
-          field(prescription, 'Reps / duration / distance', exercise, rawExercise, 'reps', { required: true });
+          targetInput = field(prescription, 'Reps / duration / distance', exercise, rawExercise, 'reps', { required: true });
           field(prescription, 'Tempo', exercise, rawExercise, 'tempo', { max: 80 });
           field(prescription, 'Rest', exercise, rawExercise, 'rest_time', { max: 80 });
           if (rawExercise) {
             const label = add('label', '', prescription); label.className = 'ai-draft-side-toggle';
-            const toggle = add('input', '', label); toggle.type = 'checkbox'; toggle.checked = Boolean(exercise.is_unilateral);
+            const toggle = add('input', '', label); sideToggle = toggle; toggle.type = 'checkbox'; toggle.checked = Boolean(exercise.is_unilateral);
             add('span', 'Each Side', label);
             toggle.addEventListener('change', () => {
               if (busy) return;
@@ -206,9 +254,9 @@
               result.locally_edited = true; refreshers.forEach(refresh => refresh()); checkpoint(); message('Each-side setting updated in this draft.');
             });
           }
-          field(controls, 'Coach notes', exercise, rawExercise, 'coach_note', { multiline: true, max: 500 });
+          noteInput = field(controls, 'Coach notes', exercise, rawExercise, 'coach_note', { multiline: true, max: 500 });
           const done = add('button', 'Done', controls); done.type = 'button'; done.className = 'outline-btn small-inline-btn';
-          done.addEventListener('click', () => { row.open = false; });
+          done.addEventListener('click', () => { exerciseSearchCommits.forEach(commit => commit()); if (validPreview()) row.open = false; });
           if (exercise.draft_added) {
             const remove = add('button', 'Remove added exercise', controls); remove.type = 'button'; remove.className = 'outline-btn small-inline-btn';
             remove.addEventListener('click', () => {
@@ -263,6 +311,7 @@
     node('ai-workout-discard').hidden = false;
   }
   function validPreview() {
+    exerciseSearchCommits.forEach(commit => commit());
     const invalid = Array.from(node('ai-workout-preview').querySelectorAll('input, textarea, select')).find(input => !input.checkValidity());
     if (!invalid) return true;
     let details = invalid.closest('details');

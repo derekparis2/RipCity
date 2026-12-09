@@ -95,7 +95,7 @@ assert.equal(find(reopened,'Description').value,'Local edit','deep link preserve
 console.log('Inline editing, approval payload, invalid values, unchanged sources, navigation and background draft preservation passed');
 
 seed(); const swapper=page({templates:[{id:'plank-id',name:'Plank',input_type:'time',description:'Brace',video_url:''}]});
-const picker=find(swapper,'Exercise'); picker.value='plank-id'; picker.events.change();
+const picker=find(swapper,'Exercise'); picker.value='Plank'; picker.events.input(); picker.events.change();
 let swapped=JSON.parse(values.get(key)).result;
 assert.equal(swapped.draft.workouts[0].blocks[0].exercises[0].template_id,'plank-id');
 assert.equal(swapped.program.workouts[0].workout_blocks[0].workout_exercises[0].input_type,'time');
@@ -121,7 +121,7 @@ assert.equal(unilateral.saves[0].p_draft.workouts[0].blocks[0].exercises[0].reps
 console.log('Legacy per-side drafts normalize into editable each-side flags and preserve explicit toggles on approval');
 
 seed(); const additions=page({templates:[{id:'plank-id',name:'Plank',input_type:'time',is_unilateral:true}]});
-let addPicker=find(additions,'Exercise to add'); addPicker.value='plank-id';
+let addPicker=find(additions,'Exercise to add'); addPicker.value='Plank';
 let addButton=additions.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Add exercise');
 addButton.events.click();
 let added=JSON.parse(values.get(key)).result;
@@ -133,7 +133,7 @@ await additions.node('ai-workout-use').events.click(); assert.equal(additions.sa
 edit(additions,'Reps / duration / distance','20 seconds',1);
 // The extra block is created together with its first selected exercise.
 const newName=find(additions,'Block name',1); newName.value='Finisher';
-const firstPicker=find(additions,'First exercise'); firstPicker.value='plank-id';
+const firstPicker=find(additions,'First exercise'); firstPicker.value='Plank';
 additions.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Add block').events.click();
 added=JSON.parse(values.get(key)).result;
 assert.equal(added.draft.workouts[0].blocks.length,2);
@@ -142,7 +142,7 @@ assert.equal(added.draft.workouts[0].blocks[1].exercises.length,1);
 assert.equal(added.program.workouts[0].workout_blocks[1].block_order,1);
 assert.equal(added.program.schedule.length,2,'adding blocks never adds program sessions');
 const afterAdd=page({templates:[{id:'plank-id',name:'Plank',input_type:'time'}]});
-assert.equal(find(afterAdd,'Exercise',2).children[0].textContent,'Plank','added block survives navigation');
+assert.equal(find(afterAdd,'Exercise',2).value,'Plank','added block survives navigation');
 edit(afterAdd,'Reps / duration / distance','30 seconds',2);
 const savedAdditions = values.get(key);
 await afterAdd.node('ai-workout-use').events.click();
@@ -155,3 +155,32 @@ const removes=undo.node('ai-workout-preview').querySelectorAll('button').filter(
 removes[1].events.click();
 assert.equal(JSON.parse(values.get(key)).result.draft.workouts[0].blocks.length,1,'empty added block is removed on undo');
 console.log('Compact exercise/block additions preserve sources, schedule, required targets, navigation, approval, and undo');
+
+// Search accepts free typing; partial names suggest verified library choices.
+seed(); const searchPage=page({templates:[{id:'plank-id',name:'Plank',input_type:'time'}]});
+const searchInput=find(searchPage,'Exercise');
+searchInput.value='pla'; searchInput.events.input();
+const suggestion=searchPage.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Plank');
+assert.ok(suggestion,'typing filters library suggestions'); suggestion.events.click();
+assert.equal(JSON.parse(values.get(key)).result.draft.workouts[0].blocks[0].exercises[0].template_id,'plank-id');
+// Unknown names overwrite the exercise directly, without a separate creation option.
+seed(); const manual=page({templates:[{id:'row-id',name:'Row',input_type:'weight_reps'}]});
+const manualInput=find(manual,'Exercise');manualInput.value='Tall Kneeling Band Press'; manualInput.events.input();
+await manual.node('ai-workout-use').events.click();
+const customSaved=manual.saves[0].p_draft.workouts[0].blocks[0].exercises[0];
+assert.equal(customSaved.new_exercise.name,'Tall Kneeling Band Press');
+assert.equal(customSaved.template_id,undefined,'new and library sources remain mutually exclusive');
+assert.equal(manual.calls.length,0,'manual naming does not invoke AI');
+seed(); const manualAdd=page({templates:[]});
+const freeName=find(manualAdd,'Exercise to add');freeName.value='Standing Cable Reach';
+manualAdd.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Add exercise').events.click();
+let customDraft=JSON.parse(values.get(key)).result;
+assert.equal(customDraft.draft.workouts[0].blocks[0].exercises[1].new_exercise.name,'Standing Cable Reach');
+assert.equal(customDraft.draft.workouts[0].blocks[0].exercises[1].template_id,undefined);
+assert.equal(manualAdd.saves.length,0,'new exercises are not written before approval');
+const tracking=find(manualAdd,'Tracking',1);tracking.value='time'; tracking.events.change();
+edit(manualAdd,'Reps / duration / distance','30 seconds',1);
+await manualAdd.node('ai-workout-use').events.click();
+assert.equal(manualAdd.saves[0].p_draft.workouts[0].blocks[0].exercises[1].new_exercise.input_type,'time');
+assert.equal(manualAdd.saves[0].p_draft.workouts[0].blocks[0].exercises[1].reps,'30 seconds');
+console.log('Typed library suggestions and automatic custom names preserve verified IDs, exclusive sources, tracking and approval-only writes');
