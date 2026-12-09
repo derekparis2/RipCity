@@ -90,6 +90,61 @@
       field(meta, 'Focus', workout, raw, 'focus', { required: true });
       field(meta, 'Minutes', workout, raw, 'estimated_minutes', { numeric: true, required: true, min: 5, upper: 180 });
       field(info, 'Description', workout, raw, 'description', { multiline: true, max: 2000 });
+      const exerciseCount = () => workout.workout_blocks.reduce((total, block) => total + block.workout_exercises.length, 0);
+      function refreshWorkout(blockIndex, exerciseIndex = null) {
+        result.locally_edited = true; checkpoint(); render();
+        for (const detail of preview.querySelectorAll('details')) {
+          if (detail.dataset.previewWorkout === String(index) || exerciseIndex !== null && detail.dataset.workoutIndex === String(index) && detail.dataset.blockIndex === String(blockIndex) && detail.dataset.exerciseIndex === String(exerciseIndex)) detail.open = true;
+        }
+        lock(false);
+      }
+      function addControl(parent, blockIndex = null) {
+        if (!raw) return;
+        const block = blockIndex === null ? null : workout.workout_blocks[blockIndex];
+        const container = add('details', '', parent); container.className = block ? 'ai-draft-add' : 'ai-draft-add ai-draft-add-block';
+        add('summary', block ? '+ Exercise' : '+ Block', container);
+        const form = add('div', '', container); form.className = 'ai-draft-add-controls';
+        let name;
+        if (!block) {
+          const label = add('label', '', form); label.className = 'ai-draft-field'; add('span', 'Block name', label);
+          name = add('input', '', label); name.type = 'text'; name.maxLength = 80; name.value = `Block ${workout.workout_blocks.length + 1}`;
+        }
+        const label = add('label', '', form); label.className = 'ai-draft-field';
+        add('span', block ? 'Exercise to add' : 'First exercise', label);
+        const picker = add('select', '', label);
+        const placeholder = add('option', 'Choose a library exercise', picker); placeholder.value = '';
+        const library = typeof exerciseTemplates === 'undefined' ? [] : exerciseTemplates;
+        for (const template of library) { const option = add('option', template.name, picker); option.value = template.id; }
+        const actions = add('div', '', form); actions.className = 'ai-draft-add-actions';
+        const button = add('button', block ? 'Add exercise' : 'Add block', actions); button.type = 'button'; button.className = 'outline-btn small-inline-btn';
+        const cancel = add('button', 'Cancel', actions); cancel.type = 'button'; cancel.className = 'outline-btn small-inline-btn';
+        cancel.addEventListener('click', () => { container.open = false; picker.value = ''; });
+        button.addEventListener('click', () => {
+          if (busy || !validPreview()) return;
+          if (exerciseCount() >= 30 || block && block.workout_exercises.length >= 10 || !block && workout.workout_blocks.length >= 8) {
+            message('A draft supports up to 8 blocks, 10 exercises per block, and 30 exercises per workout.', true); return;
+          }
+          const template = library.find(item => item.id === picker.value);
+          if (!template) { message('Choose a library exercise first.', true); return; }
+          const blockName = name?.value.trim();
+          if (!block && (!blockName || blockName.length > 80)) { message('Enter a block name (up to 80 characters).', true); return; }
+          let targetBlock = block; let rawBlock = block ? raw.blocks[blockIndex] : null;
+          if (!targetBlock) {
+            targetBlock = { name: blockName, block_order: workout.workout_blocks.length, workout_exercises: [], draft_added: true };
+            rawBlock = { name: blockName, exercises: [] };
+            workout.workout_blocks.push(targetBlock); raw.blocks.push(rawBlock);
+          }
+          const exercise = { name: template.name, requested_name: template.name, exercise_template_id: template.id,
+            input_type: template.input_type, description: template.description || '', video_url: template.video_url || '',
+            is_unilateral: Boolean(template.is_unilateral), new_exercise: null, sets: 1, reps: '', tempo: '', rest_time: '', coach_note: '',
+            exercise_order: targetBlock.workout_exercises.length, draft_added: true };
+          targetBlock.workout_exercises.push(exercise);
+          rawBlock.exercises.push({ template_id: template.id, requested_name: template.name, is_unilateral: exercise.is_unilateral,
+            sets: 1, reps: '', tempo: '', rest_time: '', coach_note: '' });
+          refreshWorkout(workout.workout_blocks.indexOf(targetBlock), targetBlock.workout_exercises.length - 1);
+          message('Added to the draft. Set the target and review its prescription before approval.');
+        });
+      }
       workout.workout_blocks.forEach((block, blockIndex) => {
         const blockDetails = add('details', '', editor); blockDetails.className = 'ai-draft-block-heading';
         const blockSummary = add('summary', block.name, blockDetails);
@@ -101,7 +156,7 @@
           const heading = add('span', '', rowSummary); heading.className = 'ai-draft-exercise-heading';
           const note = add('span', '', rowSummary); note.className = 'ai-draft-exercise-note';
           refreshers.push(() => {
-            heading.textContent = `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''} — ${exercise.sets} × ${exercise.reps}${exercise.is_unilateral ? ' each side' : ''}${exercise.rest_time ? ` · Rest ${exercise.rest_time}` : ''}`;
+            heading.textContent = `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''} — ${exercise.sets} × ${exercise.reps}${exercise.is_unilateral ? ' each side' : ''}${exercise.tempo ? ` · Tempo ${exercise.tempo}` : ''}${exercise.rest_time ? ` · Rest ${exercise.rest_time}` : ''}`;
             note.textContent = exercise.coach_note || ''; note.hidden = !exercise.coach_note;
           });
           const controls = add('div', '', row); controls.className = 'ai-draft-exercise-controls';
@@ -139,6 +194,7 @@
           const rawExercise = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
           field(prescription, 'Sets', exercise, rawExercise, 'sets', { numeric: true, required: true });
           field(prescription, 'Reps / duration / distance', exercise, rawExercise, 'reps', { required: true });
+          field(prescription, 'Tempo', exercise, rawExercise, 'tempo', { max: 80 });
           field(prescription, 'Rest', exercise, rawExercise, 'rest_time', { max: 80 });
           if (rawExercise) {
             const label = add('label', '', prescription); label.className = 'ai-draft-side-toggle';
@@ -153,8 +209,22 @@
           field(controls, 'Coach notes', exercise, rawExercise, 'coach_note', { multiline: true, max: 500 });
           const done = add('button', 'Done', controls); done.type = 'button'; done.className = 'outline-btn small-inline-btn';
           done.addEventListener('click', () => { row.open = false; });
+          if (exercise.draft_added) {
+            const remove = add('button', 'Remove added exercise', controls); remove.type = 'button'; remove.className = 'outline-btn small-inline-btn';
+            remove.addEventListener('click', () => {
+              if (busy) return;
+              if (block.workout_exercises.length === 1 && !block.draft_added) { message('Each block needs at least one exercise.', true); return; }
+              block.workout_exercises.splice(exerciseIndex, 1); raw.blocks[blockIndex].exercises.splice(exerciseIndex, 1);
+              block.workout_exercises.forEach((entry, order) => { entry.exercise_order = order; });
+              if (!block.workout_exercises.length) { workout.workout_blocks.splice(blockIndex, 1); raw.blocks.splice(blockIndex, 1); }
+              workout.workout_blocks.forEach((entry, order) => { entry.block_order = order; });
+              refreshWorkout(blockIndex); message('Addition removed from the draft.');
+            });
+          }
         }
+        addControl(editor, blockIndex);
       });
+      addControl(editor);
     }
     if (result.program) {
       const program = result.program;

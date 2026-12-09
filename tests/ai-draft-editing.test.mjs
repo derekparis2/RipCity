@@ -66,7 +66,7 @@ const exerciseRow=editor.node('ai-workout-preview').querySelectorAll('details').
 assert.equal(Boolean(exerciseRow.open),false,'exercise controls are collapsed by default');
 assert.match(exerciseRow.children[0].children[0].textContent,/3 × 8/);
 exerciseRow.open=true;
-edit(editor,'Sets','4'); edit(editor,'Description','Clean description'); edit(editor,'Coach notes','New coaching note');
+edit(editor,'Tempo','3-1-X-0'); edit(editor,'Sets','4'); edit(editor,'Description','Clean description'); edit(editor,'Coach notes','New coaching note');
 edit(editor,'Program name','Edited program');
 assert.match(exerciseRow.children[0].children[0].textContent,/4 × 8/,'compact summary refreshes after editing');
 const done=exerciseRow.querySelectorAll('button').find(button=>button.textContent==='Done');
@@ -84,6 +84,7 @@ const restored=page(); assert.equal(find(restored,'Sets').value,5,'edits survive
 await restored.node('ai-workout-use').events.click();
 assert.equal(restored.saves[0].p_draft.workouts[0].blocks[0].exercises[0].sets,5,'approval uses edited payload');
 assert.equal(restored.saves[0].p_draft.workouts[0].description,'Clean description');
+assert.equal(restored.saves[0].p_draft.workouts[0].blocks[0].exercises[0].tempo,'3-1-X-0');
 assert.equal(restored.saves[0].p_draft.name,'Edited program');
 // A server-ready notice must not overwrite the same job's local edits.
 fixture.locally_edited=true; raw.workouts[0].description='Local edit'; normalized.workouts[0].description='Local edit'; seed('server');
@@ -118,3 +119,39 @@ await unilateral.node('ai-workout-use').events.click();
 assert.equal(unilateral.saves[0].p_draft.workouts[0].blocks[0].exercises[0].is_unilateral,false,'explicit toggle off survives approval');
 assert.equal(unilateral.saves[0].p_draft.workouts[0].blocks[0].exercises[0].reps,'8');
 console.log('Legacy per-side drafts normalize into editable each-side flags and preserve explicit toggles on approval');
+
+seed(); const additions=page({templates:[{id:'plank-id',name:'Plank',input_type:'time',is_unilateral:true}]});
+let addPicker=find(additions,'Exercise to add'); addPicker.value='plank-id';
+let addButton=additions.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Add exercise');
+addButton.events.click();
+let added=JSON.parse(values.get(key)).result;
+assert.equal(added.program.workouts[0].workout_blocks[0].workout_exercises.length,2);
+assert.equal(added.draft.workouts[0].blocks[0].exercises[1].template_id,'plank-id');
+assert.equal(added.draft.workouts[0].blocks[0].exercises[1].is_unilateral,true);
+assert.equal(added.program.workouts[1].workout_blocks[0].workout_exercises.length,1,'other workouts stay unchanged');
+await additions.node('ai-workout-use').events.click(); assert.equal(additions.saves.length,0,'new exercise requires a target');
+edit(additions,'Reps / duration / distance','20 seconds',1);
+// The extra block is created together with its first selected exercise.
+const newName=find(additions,'Block name',1); newName.value='Finisher';
+const firstPicker=find(additions,'First exercise'); firstPicker.value='plank-id';
+additions.node('ai-workout-preview').querySelectorAll('button').find(button=>button.textContent==='Add block').events.click();
+added=JSON.parse(values.get(key)).result;
+assert.equal(added.draft.workouts[0].blocks.length,2);
+assert.equal(added.draft.workouts[0].blocks[1].name,'Finisher');
+assert.equal(added.draft.workouts[0].blocks[1].exercises.length,1);
+assert.equal(added.program.workouts[0].workout_blocks[1].block_order,1);
+assert.equal(added.program.schedule.length,2,'adding blocks never adds program sessions');
+const afterAdd=page({templates:[{id:'plank-id',name:'Plank',input_type:'time'}]});
+assert.equal(find(afterAdd,'Exercise',2).children[0].textContent,'Plank','added block survives navigation');
+edit(afterAdd,'Reps / duration / distance','30 seconds',2);
+const savedAdditions = values.get(key);
+await afterAdd.node('ai-workout-use').events.click();
+assert.equal(afterAdd.saves[0].p_draft.workouts[0].blocks[1].exercises[0].reps,'30 seconds');
+assert.equal(afterAdd.calls.length,0,'additions never request AI');
+// Removing an accidental addition cleans both payload representations.
+values.set(key,savedAdditions);
+const undo=page({templates:[{id:'plank-id',name:'Plank',input_type:'time'}]});
+const removes=undo.node('ai-workout-preview').querySelectorAll('button').filter(button=>button.textContent==='Remove added exercise');
+removes[1].events.click();
+assert.equal(JSON.parse(values.get(key)).result.draft.workouts[0].blocks.length,1,'empty added block is removed on undo');
+console.log('Compact exercise/block additions preserve sources, schedule, required targets, navigation, approval, and undo');

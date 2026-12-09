@@ -179,3 +179,7 @@ testing AI program approval with the Each Side toggle. It preserves the existing
 atomic save and authorization checks while storing `is_unilateral` on every
 workout exercise. Legacy targets such as `8 per side` are normalized at preview
 and approval. This does not modify already saved workouts or existing imports.
+
+Apply `supabase/migrations/20261208233000_ai_program_tempo.sql` for dedicated
+tempo persistence on AI program approval. Apply it after the each-side migration.
+Omitted tempo remains empty; this does not backfill or alter existing workouts.

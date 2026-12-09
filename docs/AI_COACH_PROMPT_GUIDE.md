@@ -27,8 +27,8 @@ RULES FOR EVERY WORKOUT
   missing exercises as new library entries.
 - Write a short workout description summarizing its focus and specified effort.
   Keep the detailed exercise prescription in the blocks, not the description.
-- Put tempo, per-side instructions, substitutions, and tracking details in
-  concise coach notes.
+- Put prescribed tempo in the Tempo field and per-side targets in Each Side.
+- Keep tempo explanations, substitutions, and tracking details in concise coach notes.
 
 WEEK 1 — MONDAY
 Workout name: [short descriptive name]
@@ -41,6 +41,7 @@ Time cap: [minutes, or none]
 1. [Exercise name]
    Sets: [number]
    Target: [reps, seconds, or distance; include units and per-side details]
+   Tempo: [exact notation, or unspecified]
    Rest: [duration and whether between sets, exercises, or rounds]
    Load/effort: [coach-supplied load, RPE, or bodyweight]
    Notes: [tempo, technique, or other essential instruction]
@@ -51,12 +52,14 @@ Time cap: [minutes, or none]
 1. [Exercise name]
    Sets: [number]
    Target: [reps, seconds, or distance]
+   Tempo: [exact notation, or unspecified]
    Rest: [duration and when it applies]
    Load/effort: [instruction]
    Notes: [instruction]
 2. [Exercise name]
    Sets: [number]
    Target: [reps, seconds, or distance]
+   Tempo: [exact notation, or unspecified]
    Rest: [duration and when it applies]
    Load/effort: [instruction]
    Notes: [instruction]

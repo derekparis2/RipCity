@@ -20,3 +20,14 @@ assert.match(migration,/exercise_number,each_side\)/);
 assert.match(migration,/app_private.is_facility_coach\(p_facility_id\)/);
 assert.match(migration,/old_import.payload_hash<>digest/);
 console.log('Each-side targets, library defaults, explicit bilateral override, validation, and approval migration contract passed');
+
+assert.equal(check({tempo:'3-1-1'}).tempo,'3-1-1','coach notation is preserved');
+assert.equal(check({tempo:'3-1-X-0'}).tempo,'3-1-X-0');
+assert.equal(check({}).tempo,'','unspecified tempo is not invented');
+assert.throws(()=>check({tempo:3}),/tempo/);
+assert.throws(()=>check({tempo:'x'.repeat(81)}),/tempo/);
+const tempoMigration=fs.readFileSync('supabase/migrations/20261208233000_ai_program_tempo.sql','utf8');
+assert.match(tempoMigration,/exercise_order,is_unilateral,tempo\)/);
+assert.match(tempoMigration,/nullif\(btrim\(exercise->>'tempo'\),''\)/);
+assert.match(tempoMigration,/old_import.payload_hash<>digest/);
+console.log('Dedicated tempo preserves notation, defaults empty, validates length and is persisted by approval migration');

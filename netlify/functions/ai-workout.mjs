@@ -78,7 +78,7 @@ export function validateDraft(raw, library, bindings = new Map()) {
       if (!reps) fail('An each-side exercise needs a target.');
       return { is_unilateral: isUnilateral, exercise_template_id: template.id, requested_name: requested, name: template.name, input_type: template.input_type,
         description: template.description || '', video_url: template.video_url || '', exercise_order, new_exercise: newExercise,
-        sets: exercise.sets, reps, rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`).replace(/^(?:rest(?:\s*:\s*|\s+))+/i, '').trim(),
+        sets: exercise.sets, reps, tempo: text(exercise.tempo, 80, false, `${template.name}: tempo`), rest_time: targetText(exercise.rest_time, 80, false, `${template.name}: rest time`).replace(/^(?:rest(?:\s*:\s*|\s+))+/i, '').trim(),
         coach_note: coachNote };
     });
     return { name, block_order, workout_exercises };
@@ -136,7 +136,7 @@ function revisionPayload(workout) {
   return { title: workout.title, focus: workout.focus, description: workout.description,
     estimated_minutes: workout.estimated_minutes, blocks: workout.workout_blocks.map(block => ({ name: block.name,
       exercises: block.workout_exercises.map(e => ({ requested_name: e.requested_name, ...(e.new_exercise ? { new_exercise: e.new_exercise } : { template_id: e.exercise_template_id }), sets: e.sets, is_unilateral: Boolean(e.is_unilateral),
-        reps: e.reps, rest_time: e.rest_time, coach_note: e.coach_note })) })) };
+        reps: e.reps, tempo: e.tempo || '', rest_time: e.rest_time, coach_note: e.coach_note })) })) };
 }
 
 export function validateExerciseBindings(raw, library) {
@@ -209,7 +209,7 @@ const object = (properties, required) => ({ type: 'object', properties, required
 const proposedExerciseSchema = object({ name: string(120), input_type: { type: 'string', enum: ['weight_reps','band_color','completion','time','distance','custom'] },
   description: string(1000), equipment: string(120), category: string(80) }, ['name','input_type']);
 const exerciseSchema = object({ is_unilateral: { type: 'boolean' }, requested_name: string(120), template_id: { type: ['string','null'] }, new_exercise: { anyOf: [proposedExerciseSchema, { type: 'null' }] },
-  sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), rest_time: string(80), coach_note: string(500) }, ['requested_name','sets','reps']);
+  sets: { type: 'integer', minimum: 1, maximum: 10 }, reps: string(120), tempo: string(80), rest_time: string(80), coach_note: string(500) }, ['requested_name','sets','reps']);
 // Source fields are mutually exclusive, including when the provider emits nulls.
 // Keep the full server-side checks even if a model needs JSON-only fallback.
 exerciseSchema.anyOf = [
@@ -321,6 +321,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         : ` Write each workout description in 1-2 short, coach-facing sentences: summarize the training focus and the important session-level effort, format, or progression specified by the coach. Aim for roughly 200-350 characters, without padding. Preserve an explicitly supplied description instead of rewriting it. Never paste the block/exercise list or duplicate sets, reps, and rest prescriptions in the description; those belong in the exercise fields. Keep equipment and technique details in concise exercise notes. Include a requested session-wide effort target, using plain language such as "leave about 3 reps in reserve" only when that target was specified. Do not invent effort targets or benefits. Do not describe the AI process, fidelity, or assumptions with filler like "preserved exactly", "preserves the requested structure", "session assumes", or "AI Reliability Test program". If a real assumption needs coach review, state it once briefly in notes. Meaningful session-level constraints must still be preserved; do not drop prescription details just to shorten prose.`;
       if (!isProgram || stage !== 'plan') instruction += ` Rest_time contains only the rest duration and placement (for example "60 seconds after both sides"), without a leading "Rest" label. Only suggest equipment in the coach's available-equipment list; a generic library entry listing alternatives does not authorize unavailable alternatives. Choose the available option explicitly in notes. Apply reps-in-reserve only to appropriate repetition-based working sets, not timed marching, warm-ups, or holds, unless the coach explicitly supplied that instruction for them. A session brief is planning data, not an explicitly supplied workout description: never copy the exercise list from a brief into the description. Use a short description even when the brief is detailed.`;
       if (!isProgram || stage !== 'plan') instruction += ` Set is_unilateral:true when the prescribed target is per side or each side. Keep reps as the target for ONE side, without appending "per side". Set is_unilateral:false for bilateral work. Preserve an existing each-side setting when revising. Do not confuse "each direction" with "each side".`;
+      if (!isProgram || stage !== 'plan') instruction += ` Put a coach-specified exercise tempo in the dedicated tempo string field (for example "3-1-1"). Preserve the notation exactly. Use an empty string when no tempo is specified; do not invent a tempo. Put explanations of the notation in coach_note when supplied, but never store tempo only in reps or notes. Preserve tempo when revising.`;
       const providerBindings = [...bindings.values()].map(entry => ({ requested_name: entry.requested_name,
         ...(entry.new_exercise ? { new_exercise: entry.new_exercise } : { template_id: `exercise_${library.findIndex(row => row.id === entry.exercise_template_id) + 1}` }) }));
       const allowedReferences = library.flatMap((entry, index) => [entry.id, `exercise_${index + 1}`]);
