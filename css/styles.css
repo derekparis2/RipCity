@@ -11495,3 +11495,45 @@ html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mo
 .program-launch-week p { font-size:13px; overflow-wrap:anywhere; }
 [data-program-launch-preview] details { margin-block:12px; }
 [data-program-launch-preview] summary { cursor:pointer; padding:10px 0; }
+
+/* Member workout completion: compact marker stays inside the date row. */
+.future-calendar-cell { min-width: 0; }
+.future-calendar-workout { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.future-calendar-cell .future-calendar-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+.future-calendar-finished {
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.future-calendar-cell.is-workout-finished { box-shadow: inset 0 0 0 1px var(--success); }
+.compact-workout-row.is-finished { border-color: var(--success); }
+.workout-finished-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.future-calendar-progress {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--surface-2) 58%, transparent 62%),
+    conic-gradient(#e8b84a var(--workout-progress, 0%), var(--border) 0);
+}

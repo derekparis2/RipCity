@@ -218,3 +218,72 @@ state.provider = 'invalid-json';
 response = await handler(request({ group_id: null }));
 assert.equal((await response.json()).retryable, true, 'incomplete generation is retryable');
 console.log('Provider availability, quota, permission and incomplete-output retry metadata checks passed');
+
+state.provider = draft;
+await handler(request({ group_id: null }));
+const sourceRequest = JSON.parse(state.calls.filter(c => c.url.includes('generativelanguage')).at(-1).options.body);
+const sourceSchema = sourceRequest.generationConfig.responseJsonSchema.anyOf[0].properties.blocks.items.properties.exercises.items;
+// Evaluate the source-only branches plus the template enum; a source must fit
+// at least one branch, not just be mentioned in the natural-language prompt.
+const acceptsSource = value => sourceSchema.anyOf.some(branch =>
+  branch.required.every(key => key in value) && Object.entries(branch.properties).every(([key, schema]) =>
+    !(key in value) || (schema.type === 'null' ? value[key] === null : schema.type === 'string'
+      ? typeof value[key] === 'string' : value[key] !== null && typeof value[key] === 'object'))
+) && (!('template_id' in value) || sourceSchema.properties.template_id.enum.includes(value.template_id));
+assert.equal(acceptsSource({ template_id: 'exercise_1' }), true);
+assert.equal(acceptsSource({ template_id: 'exercise_1', new_exercise: null }), true);
+assert.equal(acceptsSource({ template_id: null, new_exercise: proposal }), true);
+assert.equal(acceptsSource({ new_exercise: proposal }), true);
+assert.equal(acceptsSource({ template_id: 'exercise_1', new_exercise: proposal }), false);
+assert.equal(acceptsSource({ template_id: 'invented_reference', new_exercise: proposal }), false);
+assert.equal(acceptsSource({ template_id: null, new_exercise: null }), false);
+assert.equal(acceptsSource({}), false);
+state.provider = structuredClone(draft);
+state.provider.blocks[0].exercises[0] = { template_id: 'invented_reference', new_exercise: proposal, sets: 1, reps: '60 sec' };
+response = await handler(request({ group_id: null }));
+const conflict = await response.json();
+assert.equal(response.status, 400);
+assert.equal(conflict.retryable, true);
+assert.match(conflict.error, /conflicting library references in block 1, exercise 1/);
+console.log('Exercise source schema excludes mixed sources; invalid references still fail safely and allow retry');
+
+const genericRdl = { ...template, name: 'Romanian Deadlift', equipment: 'Barbell or dumbbells' };
+state.library = [genericRdl];
+state.provider = { ...draft, title: 'Week 1 Monday — Week 1 Monday — Lower Strength', blocks: [{ name: 'Strength', exercises: [{
+  requested_name: 'Dumbbell Romanian Deadlift', new_exercise: { name: 'Dumbbell Romanian Deadlift', input_type: 'weight_reps', equipment: 'Dumbbells' },
+  sets: 3, reps: '8', rest_time: '60 sec', coach_note: 'Controlled hinge',
+}] }] };
+const consistencyRequest = { group_id: null, mode: 'program', stage: 'session', options: { weeks: 1, days: [1] },
+  plan: { name: 'Consistency', sessions: [{ week_number: 1, day_of_week: 1, title: 'Lower Strength', brief: 'Dumbbell hinge' }] }, session_index: 0,
+  exercise_bindings: [{ requested_name: 'Dumbbell Romanian Deadlift', template_id: genericRdl.id }],
+};
+response = await handler(request(consistencyRequest));
+assert.equal(response.status, 200);
+const consistent = await response.json();
+assert.equal(consistent.workout.title, 'Week 1 Monday — Lower Strength');
+assert.equal(consistent.draft.blocks[0].exercises[0].template_id, genericRdl.id);
+assert.equal(consistent.draft.blocks[0].exercises[0].requested_name, 'Dumbbell Romanian Deadlift');
+assert.match(consistent.draft.blocks[0].exercises[0].coach_note, /Equipment: dumbbells/);
+const sent = JSON.parse(JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).contents[0].parts[0].text);
+assert.equal(sent.exercise_bindings[0].template_id, 'exercise_1', 'provider sees a verified short reference');
+const providerCalls = state.calls.filter(call => call.url.includes('generativelanguage')).length;
+response = await handler(request({ ...consistencyRequest, exercise_bindings: [{ requested_name: 'Dumbbell Romanian Deadlift', template_id: group }] }));
+assert.equal(response.status, 400);
+assert.equal(state.calls.filter(call => call.url.includes('generativelanguage')).length, providerCalls, 'foreign binding rejected before provider call');
+console.log('Session endpoint applies verified program choices, preserves equipment, cleans titles and rejects foreign bindings');
+
+// Description guidance is part of the provider request for all drafting paths.
+state.library = [template]; state.provider = draft;
+await handler(request({ group_id: null }));
+let descriptionInstruction = JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).systemInstruction.parts[0].text;
+assert.match(descriptionInstruction, /1-2 short, coach-facing sentences/);
+assert.match(descriptionInstruction, /Never paste the block\/exercise list/);
+assert.match(descriptionInstruction, /Preserve an explicitly supplied description/);
+assert.match(descriptionInstruction, /Do not invent effort targets or benefits/);
+assert.match(descriptionInstruction, /session-wide effort target/);
+state.provider = { name: 'Short summary fixture', sessions: [{ week_number: 1, day_of_week: 1, title: 'Upper', brief: 'Strength' }] };
+await handler(request({ group_id: null, mode: 'program', stage: 'plan', options: { weeks: 1, days: [1] } }));
+descriptionInstruction = JSON.parse(state.calls.filter(call => call.url.includes('generativelanguage')).at(-1).options.body).systemInstruction.parts[0].text;
+assert.match(descriptionInstruction, /program description in 1-2 short/);
+assert.match(descriptionInstruction, /Do not paste session briefs/);
+console.log('Description instructions cover concise summaries, explicit coach wording and effort, and no invented benefits');

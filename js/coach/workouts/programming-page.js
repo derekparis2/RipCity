@@ -22,6 +22,9 @@ async function initCoachProgrammingPage() {
     renderProgrammingScopeOptions(preferences.scopeId);
     await loadRecentWorkouts();
     await loadWorkoutPrograms();
+    // The program preview uses the same facility library as the workout builder.
+    // Await it before restoring/rendering draft search fields.
+    exerciseTemplates = await loadExerciseTemplates(workoutCoachAccess.membership.facility_id);
     window.initializeAIWorkoutDraft?.();
     showWorkoutMessage("");
   } catch (error) {
