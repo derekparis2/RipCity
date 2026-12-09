@@ -519,8 +519,13 @@
           result = null; clearBackground(); checkpoint(); render();
           message('Program and workouts saved. Review and launch the program below.');
           if (typeof loadWorkoutPrograms === 'function') {
-            try { await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts()]); }
-            catch { message('Program saved. Reload the Programs tab to see it.'); }
+            try {
+              const facilityId = workoutCoachAccess.membership.facility_id;
+              const libraryRefresh = typeof loadExerciseTemplates === 'function'
+                ? loadExerciseTemplates(facilityId).then(rows => { if (workoutCoachAccess.membership.facility_id === facilityId) exerciseTemplates = rows; })
+                : Promise.resolve();
+              await Promise.all([loadWorkoutPrograms(), loadRecentWorkouts(), libraryRefresh]);
+            } catch { message('Program saved. Reload this page to refresh programs and the exercise library.'); }
           }
           const link = document.createElement('a'); link.href = 'coach-programming.html?view=programs';
           link.textContent = 'Open Programs'; link.className = 'outline-link'; node('ai-workout-message').append(link);
