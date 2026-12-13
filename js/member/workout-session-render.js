@@ -651,7 +651,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
     const previousReps = findPreviousRepsForExercise(exercise.id, setNumber);
 
     const weightValue = existing?.weight ?? previousWeight;
-    const repsValue = existing?.reps_completed ?? previousReps;
+    const repsValue = existing?.reps_completed ?? getPrescribedRepsForSet(exercise, setNumber) ?? previousReps;
 
     return `
       <div class="set-input-grid">
@@ -680,7 +680,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
 
   if (exercise.input_type === "band_color") {
     const previousReps = findPreviousRepsForExercise(exercise.id, setNumber);
-    const repsValue = existing?.reps_completed ?? previousReps;
+    const repsValue = existing?.reps_completed ?? getPrescribedRepsForSet(exercise, setNumber) ?? previousReps;
 
     return `
       <div class="set-input-grid">

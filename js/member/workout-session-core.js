@@ -123,8 +123,16 @@ function findExistingLog(exerciseId, setNumber) {
   );
 }
 
-// Reuses the previous saved weight/reps for the same exercise so members
-// do not need to retype the same value every round.
+// Only unambiguous numeric prescriptions can be used as editable rep defaults.
+function getPrescribedRepsForSet(exercise, setNumber) {
+  const target = String(getSetTargetValue(exercise, setNumber)?.value || '').trim();
+  const match = target.match(/^(\d+)(?:\s*(?:reps?|repetitions?))?(?:\s+(?:per|each)\s+side)?$/i);
+  if (!match) return null; // Ranges, AMRAP and time targets need an actual result.
+  const reps = Number(match[1]);
+  return Number.isSafeInteger(reps) ? reps : null;
+}
+
+// Reuse previous saved weights/results when no exact current target is available.
 function findPreviousWeightForExercise(exerciseId, setNumber) {
   const previousLogs = existingSetLogs
     .filter(log =>
@@ -331,4 +339,20 @@ function getWorkoutDemoUrl(value) {
     const url = new URL(String(value || ""));
     return url.protocol === "https:" ? url.href : "";
   } catch { return ""; }
+}
+
+// iOS can overlay its keyboard without resizing the layout viewport. Keep the
+// fixed action row inside the visible area instead of behind that keyboard.
+function syncWorkoutKeyboardInset() {
+  const viewport = window.visualViewport;
+  if (!viewport || !document.body?.style) return;
+  const inset = viewport.scale === 1
+    ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
+  document.body.style.setProperty('--session-keyboard-inset', `${inset}px`);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncWorkoutKeyboardInset);
+  window.visualViewport.addEventListener('scroll', syncWorkoutKeyboardInset);
+  window.addEventListener('resize', syncWorkoutKeyboardInset);
+  syncWorkoutKeyboardInset();
 }

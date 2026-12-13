@@ -71,8 +71,8 @@ not available while editing a program slot or calendar occurrence.
   without truncation. Provider context/free-quota limits still apply.
 - Workout limits: 300 library exercises, 8 blocks, 30 exercises, 10 sets per
   exercise, 6,000 output tokens, provider timeout 25 seconds.
-- Program preview limits: 1–8 weeks, 32 scheduled sessions, 32 distinct workouts,
-  960 total exercises. Generation first plans the schedule, then generates each
+- Program preview limits: 1–12 weeks, 84 scheduled sessions, 84 distinct workouts,
+  2520 total exercises. Generation first plans the schedule, then generates each
   session separately with a 40-second provider timeout. Requests are paced at
   least 15 seconds apart for the free tier. Progress and Stop/Resume controls
   keep completed sessions in the open tab after errors; incomplete packages

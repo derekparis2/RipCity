@@ -183,3 +183,12 @@ and approval. This does not modify already saved workouts or existing imports.
 Apply `supabase/migrations/20261208233000_ai_program_tempo.sql` for dedicated
 tempo persistence on AI program approval. Apply it after the each-side migration.
 Omitted tempo remains empty; this does not backfill or alter existing workouts.
+
+## Twelve-week AI programs
+
+Apply `supabase/migrations/20261213220000_expand_ai_programs_to_twelve_weeks.sql`
+after the existing AI migrations. Both background job creation and atomic
+program approval support 1–12 weeks, up to 84 scheduled/unique workouts and
+2520 exercise entries. Each workout retains its existing limits. Large plans
+receive a larger planning output budget; batches, checkpoints and worker
+continuations remain unchanged. Validate in staging before production.

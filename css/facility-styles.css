@@ -241,8 +241,11 @@ html:is([data-facility-style="clean"],[data-facility-style="community"],[data-fa
   html[data-facility-style] .workout-session-body .set-log-row input[type="checkbox"] { min-height:24px; width:24px; height:24px; }
   html[data-facility-style] .workout-session-body .set-log-optional summary { min-height:44px; font-size:13px; }
   html[data-facility-style] .workout-session-body .session-skip-set-btn { font-size:13px; min-height:44px; margin:0; padding:8px 0; }
-  html[data-facility-style] .workout-session-body .set-log-actions {
-    position:static; inset:auto; margin:0; padding:0; background:transparent; box-shadow:none;
+  html[data-facility-style] .workout-session-body.session-logging-mode .set-log-actions {
+    position:fixed; inset:auto 8px max(calc(80px + env(safe-area-inset-bottom)), calc(var(--session-keyboard-inset, 0px) + 8px)) 8px;
+    z-index:101; margin:0; padding:8px; background:var(--surface);
+    border:1px solid var(--border); border-radius:12px;
+    box-shadow:0 -6px 20px rgba(0,0,0,.25);
   }
 }
 

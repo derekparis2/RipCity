@@ -441,8 +441,8 @@
         message(result.program ? 'Ready when you are—choose Approve & Save after reviewing the full preview.' : 'Ready when you are—choose Use Draft to review it in the builder.'); return;
       }
       const options = mode() === 'program' ? { weeks: Number(node('ai-program-weeks').value), days: Array.from(node('ai-program-days').querySelectorAll('input:checked')).map(input => Number(input.value)) } : undefined;
-      if (mode() === 'program' && (!Number.isInteger(options.weeks) || options.weeks < 1 || options.weeks > 8 || !options.days.length || options.weeks * options.days.length > 32)) {
-        message('Choose 1–8 weeks and training days, up to 32 total sessions.', true); return;
+      if (mode() === 'program' && (!Number.isInteger(options.weeks) || options.weeks < 1 || options.weeks > 12 || !options.days.length || options.weeks * options.days.length > 84)) {
+        message('Choose 1–12 weeks and training days, up to 84 total sessions.', true); return;
       }
       const progressBar = node('ai-program-progress');
       if (progressBar) {

@@ -73,6 +73,7 @@ SUBSTITUTIONS
 - Keep alternatives in coach notes; do not add them as extra mandatory work.
 
 FINAL REQUIREMENTS
+- Programs support up to 12 weeks and 84 scheduled workouts.
 - Include every specified week/day exactly once as a separate workout.
 - Preserve the exact prescription for each week, including preparation.
 - Do not change units, time caps, exercise order, or per-side doses.
