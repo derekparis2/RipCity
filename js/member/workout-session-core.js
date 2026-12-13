@@ -284,7 +284,7 @@ function captureWorkoutSetDraft(row) {
   if (!row || row.dataset.dirty !== "true") return;
   workoutSetDrafts.set(getSetDraftKey(row), Object.fromEntries(workoutDraftFields.map(selector => {
     const input = row.querySelector(selector);
-    return [selector, input ? { value: input.value, checked: input.checked, invalid: input.validity ? !input.validity.valid : false } : null];
+    return [selector, input ? { value: input.value, checked: input.checked, invalid: input.validity ? !input.validity.valid : false, prefilled: input.dataset?.prefilled === "true" } : null];
   })));
 }
 function captureCurrentWorkoutDrafts() {
@@ -298,20 +298,26 @@ function restoreWorkoutSetDrafts() {
         const input = row.querySelector(selector);
         if (!input || !value) continue;
         input.value = value.value;
+        if (input.dataset) {
+          if (value.prefilled) input.dataset.prefilled = 'true';
+          else { delete input.dataset.prefilled; input.removeAttribute?.('title'); }
+        }
         if (input.type === "checkbox") input.checked = value.checked;
       }
       row.dataset.dirty = "true";
       const status = row.querySelector(".set-log-title em");
       if (status) status.textContent = "Unsaved changes";
     }
-    row.addEventListener("input", () => {
+    row.addEventListener("input", event => {
+      if (event?.target?.dataset) { delete event.target.dataset.prefilled; event.target.removeAttribute?.('title'); }
       row.dataset.dirty = "true";
       captureWorkoutSetDraft(row);
       const status = row.querySelector(".set-log-title em");
       if (status) status.textContent = "Unsaved changes";
       syncWorkoutNextButton(row);
     });
-    row.addEventListener("change", () => {
+    row.addEventListener("change", event => {
+      if (event?.target?.dataset) { delete event.target.dataset.prefilled; event.target.removeAttribute?.('title'); }
       row.dataset.dirty = "true";
       captureWorkoutSetDraft(row);
       syncWorkoutNextButton(row);

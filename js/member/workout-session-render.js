@@ -645,12 +645,14 @@ function renderSetLogger(exercise, setNumber, stepIndex = null) {
 
 function renderInputsForExerciseType(exercise, existing, setNumber) {
   const setTarget = getSetTargetValue(exercise, setNumber)?.value || exercise.reps || "";
+  const prefilled = (saved, value) => saved == null && value != null && value !== ''
+    ? 'data-prefilled="true" title="Prefilled — edit this value if needed"' : '';
 
   if (exercise.input_type === "weight_reps") {
     const previousWeight = findPreviousWeightForExercise(exercise.id, setNumber);
     const previousReps = findPreviousRepsForExercise(exercise.id, setNumber);
 
-    const weightValue = existing?.weight ?? previousWeight;
+    const weightValue = existing?.weight ?? (previousWeight === "" ? 0 : previousWeight);
     const repsValue = existing?.reps_completed ?? getPrescribedRepsForSet(exercise, setNumber) ?? previousReps;
 
     return `
@@ -660,6 +662,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
           <input
             type="number"
             class="set-weight-input" min="0" step="any" inputmode="decimal"
+            ${prefilled(existing?.weight, weightValue)}
             value="${window.RipCityUI.attr(weightValue)}"
             placeholder="0 for bodyweight"
           />
@@ -670,6 +673,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
           <input
             type="number"
             class="set-reps-input" min="0" step="1" inputmode="numeric"
+            ${prefilled(existing?.reps_completed, repsValue)}
             value="${window.RipCityUI.attr(repsValue ?? "")}"
             placeholder="${window.RipCityUI.attr(setTarget || "reps")}"
           />
@@ -699,6 +703,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
           <input
             type="number"
             class="set-reps-input" min="0" step="1" inputmode="numeric"
+            ${prefilled(existing?.reps_completed, repsValue)}
             value="${window.RipCityUI.attr(repsValue ?? "")}"
             placeholder="${window.RipCityUI.attr(setTarget || "reps")}"
           />
@@ -708,13 +713,15 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
   }
 
   if (exercise.input_type === "time") {
+    const timeValue = existing?.time_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "";
     return `
       <label>
         Actual Time
         <input
           type="text"
           class="set-time-input"
-          value="${window.RipCityUI.attr(existing?.time_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "")}"
+          ${prefilled(existing?.time_value, timeValue)}
+          value="${window.RipCityUI.attr(timeValue)}"
           placeholder="${window.RipCityUI.attr(setTarget || "ex: 10.4 sec")}"
         />
       </label>
@@ -722,13 +729,15 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
   }
 
   if (exercise.input_type === "distance") {
+    const distanceValue = existing?.distance_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "";
     return `
       <label>
         Actual Distance
         <input
           type="text"
           class="set-distance-input"
-          value="${window.RipCityUI.attr(existing?.distance_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "")}"
+          ${prefilled(existing?.distance_value, distanceValue)}
+          value="${window.RipCityUI.attr(distanceValue)}"
           placeholder="${window.RipCityUI.attr(setTarget || "ex: 20 yards")}"
         />
         <small class="set-input-help">Enter 0 if you completed it but did not measure the distance.</small>

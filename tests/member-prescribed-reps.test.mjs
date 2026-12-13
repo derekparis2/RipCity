@@ -87,3 +87,26 @@ for(const target of ['6/side','6 / side','6/Side','6 per side'])assert.equal(con
 assert.equal(repsFrom(context.renderInputsForExerciseType({...exercise,reps:'6/side'},null,1)),'6');
 assert.equal(context.getPrescribedRepsForSet({...exercise,reps:'6/8'},1),null,'two-number targets are not guessed');
 console.log('Slash-side rep targets autofill their numeric portion without confusing ranges or split numeric targets');
+
+const inputTag=(html,name)=>html.match(new RegExp(`<input[^>]*class="${name}"[^>]*>`))?.[0]||'';
+vm.runInContext('existingSetLogs=[];workoutSetDrafts.clear();',context);
+const defaultsHtml=context.renderInputsForExerciseType(exercise,null,1);
+assert.match(inputTag(defaultsHtml,'set-weight-input'),/data-prefilled="true"/);
+assert.match(inputTag(defaultsHtml,'set-weight-input'),/value="0"/);
+assert.match(inputTag(defaultsHtml,'set-reps-input'),/data-prefilled="true"/);
+assert.doesNotMatch(context.renderInputsForExerciseType(exercise,{weight:225,reps_completed:6},1),/data-prefilled/,'saved actual values are not highlighted as defaults');
+assert.match(context.renderInputsForExerciseType(timed,null,1),/data-prefilled="true"/);
+assert.match(context.renderInputsForExerciseType(distance,null,1),/data-prefilled="true"/);
+const events={};const highlights=new Map([
+ ['.set-weight-input',{value:'0',dataset:{prefilled:'true'}}],
+ ['.set-reps-input',{value:'6',dataset:{prefilled:'true'}}]
+]);
+const highlightRow={dataset:{exerciseId:'highlighted',setNumber:'1'},querySelector:selector=>highlights.get(selector)||null,addEventListener:(name,fn)=>{events[name]=fn;}};
+context.document.querySelectorAll=()=>[highlightRow];context.restoreWorkoutSetDrafts();
+events.input({target:highlights.get('.set-reps-input')});
+assert.equal(highlights.get('.set-reps-input').dataset.prefilled,undefined,'editing clears only that field highlight');
+assert.equal(highlights.get('.set-weight-input').dataset.prefilled,'true','unchanged weight stays highlighted');
+highlights.get('.set-reps-input').dataset.prefilled='true';context.restoreWorkoutSetDrafts();
+assert.equal(highlights.get('.set-reps-input').dataset.prefilled,undefined,'edited field stays normal after restoring the draft');
+assert.equal(highlights.get('.set-weight-input').dataset.prefilled,'true');
+console.log('Default zero, weight/reps/time/distance highlights, edit clearing and per-field draft restoration passed');

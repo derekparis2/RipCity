@@ -13,7 +13,7 @@ function setRow(setNumber,weight){
  fields.clear();for(const [selector,value] of [['.set-weight-input',String(weight)],['.set-reps-input','6']])fields.set(selector,{value,checkValidity:()=>true,reportValidity(){},focus(){}});
  row={dataset:{exerciseId:exercise.id,setNumber:String(setNumber),inputType:'weight_reps'},querySelector:selector=>fields.get(selector)||null,querySelectorAll:()=>[...fields.values()]};
 }
-assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,null,1)),'','no weight is invented for the first set');
+assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,null,1)),'0','first set defaults to bodyweight zero');
 setRow(1,225);await context.saveCurrentSetAndGoToStep(1);
 assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,null,2)),'225');
 setRow(2,235);await context.saveCurrentSetAndGoToStep(2);
@@ -21,5 +21,5 @@ assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,null,3)),'2
 assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,{weight:185,reps_completed:6},3)),'185','current set actual result takes precedence');
 setRow(3,0);await context.saveCurrentSetAndGoToStep(3);
 assert.equal(weightFrom(context.renderInputsForExerciseType(exercise,null,4)),'0','bodyweight zero carries forward');
-assert.equal(weightFrom(context.renderInputsForExerciseType({...exercise,id:'another-exercise'},null,2)),'','weights do not leak across exercises');
+assert.equal(weightFrom(context.renderInputsForExerciseType({...exercise,id:'another-exercise'},null,2)),'0','weights do not leak across exercises; a different exercise starts at zero');
 console.log('Next saves and carries forward the latest exercise weight, preserving changed values, actual set results and bodyweight zero');
