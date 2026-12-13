@@ -11578,3 +11578,26 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
   box-shadow: inset 3px 0 0 rgba(120, 186, 255, 0.8);
   color: var(--text);
 }
+
+/* Date controls must shrink with the review panel, including iOS native inputs. */
+.coach-review-workout-picker > label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.coach-review-workout-picker :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 700px) {
+  #coach-review-date-filter {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    text-align: left;
+  }
+  #coach-review-date-filter::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
+}
