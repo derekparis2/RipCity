@@ -136,6 +136,13 @@ async function saveSetLog(exerciseId, setNumber) {
   } finally { setWorkoutSaveBusy(false); }
 }
 
+// Advancing is the member's explicit completion action for checkbox-only sets.
+function markCompletionOnlySet(row) {
+  if (row?.dataset.inputType !== 'completion') return;
+  const checkbox = row.querySelector('.set-completed-input');
+  if (checkbox) { checkbox.checked = true; row.dataset.dirty = 'true'; }
+}
+
 async function saveCurrentSetAndGoToStep(stepIndex) {
   if (workoutSessionSaving) return;
   const activeStep = document.querySelector(".session-step-card.active");
@@ -146,6 +153,7 @@ async function saveCurrentSetAndGoToStep(stepIndex) {
     return;
   }
 
+  markCompletionOnlySet(row);
   captureWorkoutSetDraft(row);
   if (!hasRequiredWorkoutResults(row)) {
     goToSessionStep(stepIndex);
@@ -169,6 +177,7 @@ async function saveCurrentSetAndGoToStep(stepIndex) {
 async function finishWorkoutSession() {
   if (workoutSessionSaving || !workoutAssignment) return;
   const row = document.querySelector(".session-step-card.active .set-log-row");
+  markCompletionOnlySet(row);
   if (row && hasRequiredWorkoutResults(row)) row.dataset.dirty = "true";
   captureCurrentWorkoutDrafts();
   try {

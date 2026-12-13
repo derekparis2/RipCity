@@ -36,12 +36,29 @@ function setAuthStage(stage) {
   if (currentAuthAttempt) currentAuthAttempt.stage = stage;
 }
 
+function isInvalidLoginError(error) {
+  const code = String(error?.code || error?.error_code || '').toLowerCase();
+  const message = [error?.message, error?.error_description].filter(Boolean).join(' ');
+  return ['invalid_credentials', 'invalid_login_credentials'].includes(code)
+    || /invalid login credentials|invalid (?:email|username)(?:,? (?:or|and))? (?:or )?password|incorrect password|wrong password/i.test(message);
+}
+
+function isAuthConnectionError(error) {
+  const status = Number(error?.status || 0);
+  return status === 0 && (
+    error?.name === 'AuthRetryableFetchError'
+    || /^(?:load failed|failed to fetch|fetch failed|network request failed)[.!]?$/i.test(String(error?.message || '').trim())
+    || /networkerror.*fetch|network connection.*lost|network.*offline/i.test(String(error?.message || ''))
+  );
+}
+
 function getAuthReference(error) {
   const message = String(error?.message || "");
   const code = String(error?.code || "");
   const status = Number(error?.status || 0);
   const isExpectedAuthError = (
-    code === "invalid_credentials"
+    isInvalidLoginError(error)
+    || isAuthConnectionError(error)
     || code === "user_already_exists"
     || code === "over_email_send_rate_limit"
     || status === 429
@@ -119,8 +136,12 @@ function getAuthErrorMessage(error, fallbackMessage) {
     return "The app took too long to respond. Check your connection, then try again. Your first request may still have finished.";
   }
 
-  if (code === "invalid_credentials" || /invalid login credentials/i.test(message)) {
+  if (isInvalidLoginError(error)) {
     return "The email, username, or password is incorrect.";
+  }
+
+  if (isAuthConnectionError(error)) {
+    return "Could not connect. Check your internet connection and try again.";
   }
 
   if (code === "user_already_exists" || /already (registered|exists)/i.test(message)) {

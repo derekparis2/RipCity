@@ -123,8 +123,22 @@ function findExistingLog(exerciseId, setNumber) {
   );
 }
 
-// Reuses the previous saved weight/reps for the same exercise so members
-// do not need to retype the same value every round.
+// Accept a numeric target followed by descriptive units (e.g. 20 sec/side).
+// Ranges and multi-number prescriptions still require an actual result.
+function getPrescribedNumberForSet(exercise, setNumber) {
+  const target = String(getSetTargetValue(exercise, setNumber)?.value || '').trim();
+  const match = target.match(/^(\d+(?:\.\d+)?)(?:\s*\/?\s*[a-z][a-z\s/().-]*)?$/i);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function getPrescribedRepsForSet(exercise, setNumber) {
+  const reps = getPrescribedNumberForSet(exercise, setNumber);
+  return Number.isSafeInteger(reps) ? reps : null;
+}
+
+// Reuse previous saved weights/results when no exact current target is available.
 function findPreviousWeightForExercise(exerciseId, setNumber) {
   const previousLogs = existingSetLogs
     .filter(log =>
@@ -270,7 +284,7 @@ function captureWorkoutSetDraft(row) {
   if (!row || row.dataset.dirty !== "true") return;
   workoutSetDrafts.set(getSetDraftKey(row), Object.fromEntries(workoutDraftFields.map(selector => {
     const input = row.querySelector(selector);
-    return [selector, input ? { value: input.value, checked: input.checked, invalid: input.validity ? !input.validity.valid : false } : null];
+    return [selector, input ? { value: input.value, checked: input.checked, invalid: input.validity ? !input.validity.valid : false, prefilled: input.dataset?.prefilled === "true" } : null];
   })));
 }
 function captureCurrentWorkoutDrafts() {
@@ -284,20 +298,26 @@ function restoreWorkoutSetDrafts() {
         const input = row.querySelector(selector);
         if (!input || !value) continue;
         input.value = value.value;
+        if (input.dataset) {
+          if (value.prefilled) input.dataset.prefilled = 'true';
+          else { delete input.dataset.prefilled; input.removeAttribute?.('title'); }
+        }
         if (input.type === "checkbox") input.checked = value.checked;
       }
       row.dataset.dirty = "true";
       const status = row.querySelector(".set-log-title em");
       if (status) status.textContent = "Unsaved changes";
     }
-    row.addEventListener("input", () => {
+    row.addEventListener("input", event => {
+      if (event?.target?.dataset) { delete event.target.dataset.prefilled; event.target.removeAttribute?.('title'); }
       row.dataset.dirty = "true";
       captureWorkoutSetDraft(row);
       const status = row.querySelector(".set-log-title em");
       if (status) status.textContent = "Unsaved changes";
       syncWorkoutNextButton(row);
     });
-    row.addEventListener("change", () => {
+    row.addEventListener("change", event => {
+      if (event?.target?.dataset) { delete event.target.dataset.prefilled; event.target.removeAttribute?.('title'); }
       row.dataset.dirty = "true";
       captureWorkoutSetDraft(row);
       syncWorkoutNextButton(row);
@@ -331,4 +351,20 @@ function getWorkoutDemoUrl(value) {
     const url = new URL(String(value || ""));
     return url.protocol === "https:" ? url.href : "";
   } catch { return ""; }
+}
+
+// iOS can overlay its keyboard without resizing the layout viewport. Keep the
+// fixed action row inside the visible area instead of behind that keyboard.
+function syncWorkoutKeyboardInset() {
+  const viewport = window.visualViewport;
+  if (!viewport || !document.body?.style) return;
+  const inset = viewport.scale === 1
+    ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
+  document.body.style.setProperty('--session-keyboard-inset', `${inset}px`);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncWorkoutKeyboardInset);
+  window.visualViewport.addEventListener('scroll', syncWorkoutKeyboardInset);
+  window.addEventListener('resize', syncWorkoutKeyboardInset);
+  syncWorkoutKeyboardInset();
 }

@@ -21,7 +21,7 @@ function fixture({ fault, at = 2, batchSize = 2, weeks = 4, days = [1,2,4,5] } =
   const workout = index => ({ title: 'Upper', focus: 'Strength', description: 'Controlled rowing.', estimated_minutes: 30,
     blocks: [{ name: 'Main', exercises: [{ requested_name: 'One-Arm Dumbbell Row',
       ...(index % 2 ? { new_exercise: { name: 'One-Arm Dumbbell Row', equipment: 'Dumbbells', input_type: 'weight_reps' } } : { template_id: 'exercise_1' }),
-      sets: [3,3,4,2][Math.floor(index / 4)], reps: `${[8,10,8,8][Math.floor(index / 4)]} per side`, rest_time: '60 sec', coach_note: 'Complete both sides before resting.' }] }] });
+      sets: [3,3,4,2][Math.floor(index / 4) % 4], reps: `${[8,10,8,8][Math.floor(index / 4) % 4]} per side`, rest_time: '60 sec', coach_note: 'Complete both sides before resting.' }] }] });
   const handler = createHandler({ env, logger: { error() {} }, fetcher: async (url, init) => {
     if (!url.includes('generativelanguage')) {
       assert.equal(init.headers.Authorization, 'Bearer fake-jwt');
@@ -38,7 +38,11 @@ function fixture({ fault, at = 2, batchSize = 2, weeks = 4, days = [1,2,4,5] } =
     const context = JSON.parse(providerBody.contents[0].parts[0].text);
     assert.equal(context.request, prompt, 'every batch retains the full original prompt');
     let result;
-    if (active.stage === 'plan') result = programPlan;
+    if (active.stage === 'plan') {
+      assert.equal(providerBody.generationConfig.maxOutputTokens, weeks * days.length > 32 ? 16000 : 6000);
+      assert.equal(providerBody.generationConfig.responseJsonSchema.anyOf[0].properties.sessions.maxItems,84);
+      result = programPlan;
+    }
     else if (active.stage === 'batch') {
       assert.deepEqual(context.sessions.map(s => s.session_index), Array.from(active.session_indices));
       assert.equal(providerBody.generationConfig.maxOutputTokens, active.session_indices.length > 2 ? 16000 : 12000);
@@ -82,8 +86,8 @@ assert.deepEqual(normal.checkpoints.map(state => state.sessions.length), [0,2,4,
 for (const [index, workout] of completed.program.workouts.entries()) {
   const exercise = workout.workout_blocks[0].workout_exercises[0];
   assert.equal(exercise.exercise_template_id, row.id, 'library alias normalization remains consistent inside and across batches');
-  assert.equal(exercise.sets, [3,3,4,2][Math.floor(index / 4)]);
-  assert.equal(exercise.reps, `${[8,10,8,8][Math.floor(index / 4)]}`);
+  assert.equal(exercise.sets, [3,3,4,2][Math.floor(index / 4) % 4]);
+  assert.equal(exercise.reps, `${[8,10,8,8][Math.floor(index / 4) % 4]}`);
   assert.equal(exercise.is_unilateral, true, 'per-side target is stored as the each-side flag');
 }
 for (const fault of ['missing','duplicate','null-item','foreign','oversized','cutoff','malformed','description','equipment']) {
@@ -138,3 +142,21 @@ const fourOverload = fixture({ batchSize: 4, fault: 'overload', at: 4 });
 await run(fourOverload.job, fourOverload.controls);
 assert.equal(fourOverload.job.singleSessionFallback, undefined, 'high-demand 503 never triggers single-workout fallback');
 assert.equal(fourOverload.calls.length, 6);
+
+for (const days of [[1,2,4,5],[1,2,3,4,5,6,7]]) {
+  const twelve=fixture({weeks:12,days,batchSize:4});
+  const result=await run(twelve.job,twelve.controls);
+  assert.equal(result.program.schedule.length,12*days.length);
+  assert.equal(result.program.workouts.length,12*days.length);
+  assert.equal(result.program.schedule.at(-1).week_number,12);
+  assert.equal(twelve.calls.length,1+Math.ceil(12*days.length/4));
+  assert.equal(new Set(result.program.schedule.map(slot=>`${slot.week_number}:${slot.day_of_week}`)).size,12*days.length);
+}
+const twelveInterrupted=fixture({weeks:12,batchSize:4,fault:'quota',at:20});
+await assert.rejects(()=>run(twelveInterrupted.job,twelveInterrupted.controls),/quota/);
+assert.equal(twelveInterrupted.job.sessions.length,20);
+const twelveRestored=JSON.parse(JSON.stringify(twelveInterrupted.job));
+const twelveResult=await run(twelveRestored,twelveInterrupted.controls);
+assert.equal(twelveResult.program.workouts.length,48);
+assert.equal(twelveInterrupted.calls.filter(call=>call.stage==='batch'&&call.session_indices[0]===0).length,1,'12-week resume keeps completed batches');
+console.log('12-week 48/84-session generation, large-plan budgets, distinct schedules, and checkpoint resume passed');

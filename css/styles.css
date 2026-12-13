@@ -10025,13 +10025,6 @@ body {
     text-align: center;
   }
 
-  @supports selector(body:has(input:focus)) {
-    .workout-session-body.session-logging-mode:has(.set-log-row input:focus) .set-log-actions,
-    .workout-session-body.session-logging-mode:has(.set-log-row select:focus) .set-log-actions {
-      position: static;
-      margin-top: 8px;
-    }
-  }
 }
 
 /* Final workout-session layout overrides stay last so they can define the
@@ -11536,4 +11529,75 @@ html[data-member-state]:not([data-member-state="ready"]) .member-sidebar :is(.mo
   background:
     radial-gradient(closest-side, var(--surface-2) 58%, transparent 62%),
     conic-gradient(#e8b84a var(--workout-progress, 0%), var(--border) 0);
+}
+
+/* Member logging controls must stay above the fixed main navigation. */
+@media (max-width: 700px) {
+  body.auth-body.workout-session-body.session-logging-mode {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body.auth-body.workout-session-body.session-logging-mode > main.app-shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding-bottom: calc(180px + env(safe-area-inset-bottom));
+  }
+  .workout-session-body.session-logging-mode .set-log-actions {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: max(calc(80px + env(safe-area-inset-bottom)), calc(var(--session-keyboard-inset, 0px) + 8px));
+    z-index: 101;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.25);
+  }
+  .workout-session-body.session-logging-mode .set-log-actions > button {
+    min-height: 44px;
+  }
+  .workout-session-body.session-logging-mode .set-log-row :is(input, select, textarea) {
+    scroll-margin-bottom: 180px;
+  }
+  .workout-session-body.session-logging-mode .session-step-card.active {
+    padding-bottom: 24px;
+    scroll-padding-bottom: 180px;
+  }
+}
+
+/* Highlight editable defaults until the member changes that individual field. */
+.workout-session-body .set-log-row input[data-prefilled="true"],
+html[data-facility-style] .workout-session-body .set-log-row input[data-prefilled="true"] {
+  background-color: rgba(96, 165, 250, 0.12);
+  border-color: #78baff;
+  box-shadow: inset 3px 0 0 rgba(120, 186, 255, 0.8);
+  color: var(--text);
+}
+
+/* Date controls must shrink with the review panel, including iOS native inputs. */
+.coach-review-workout-picker > label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.coach-review-workout-picker :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 700px) {
+  #coach-review-date-filter {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    text-align: left;
+  }
+  #coach-review-date-filter::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
 }
