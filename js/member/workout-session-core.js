@@ -123,12 +123,18 @@ function findExistingLog(exerciseId, setNumber) {
   );
 }
 
-// Only unambiguous numeric prescriptions can be used as editable rep defaults.
-function getPrescribedRepsForSet(exercise, setNumber) {
+// Accept a numeric target followed by descriptive units (e.g. 20 sec/side).
+// Ranges and multi-number prescriptions still require an actual result.
+function getPrescribedNumberForSet(exercise, setNumber) {
   const target = String(getSetTargetValue(exercise, setNumber)?.value || '').trim();
-  const match = target.match(/^(\d+)(?:\s*(?:reps?|repetitions?))?(?:\s+(?:per|each)\s+side)?$/i);
-  if (!match) return null; // Ranges, AMRAP and time targets need an actual result.
-  const reps = Number(match[1]);
+  const match = target.match(/^(\d+(?:\.\d+)?)(?:\s*\/?\s*[a-z][a-z\s/().-]*)?$/i);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function getPrescribedRepsForSet(exercise, setNumber) {
+  const reps = getPrescribedNumberForSet(exercise, setNumber);
   return Number.isSafeInteger(reps) ? reps : null;
 }
 

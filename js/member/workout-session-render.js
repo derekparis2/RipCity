@@ -714,7 +714,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
         <input
           type="text"
           class="set-time-input"
-          value="${window.RipCityUI.attr(existing?.time_value || "")}"
+          value="${window.RipCityUI.attr(existing?.time_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "")}"
           placeholder="${window.RipCityUI.attr(setTarget || "ex: 10.4 sec")}"
         />
       </label>
@@ -728,7 +728,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
         <input
           type="text"
           class="set-distance-input"
-          value="${window.RipCityUI.attr(existing?.distance_value || "")}"
+          value="${window.RipCityUI.attr(existing?.distance_value ?? getPrescribedNumberForSet(exercise, setNumber) ?? "")}"
           placeholder="${window.RipCityUI.attr(setTarget || "ex: 20 yards")}"
         />
         <small class="set-input-help">Enter 0 if you completed it but did not measure the distance.</small>

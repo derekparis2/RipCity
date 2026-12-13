@@ -17,7 +17,7 @@ assert.equal(repsFrom(context.renderInputsForExerciseType(exercise,{reps_complet
 assert.equal(repsFrom(context.renderInputsForExerciseType(exercise,{reps_completed:0},2)),'0');
 vm.runInContext("existingSetLogs=[{exercise_id:'exercise',set_number:1,reps_completed:7,weight:25}];",context);
 assert.equal(repsFrom(context.renderInputsForExerciseType(exercise,null,2)),'10','current target takes priority over prior-set reps');
-for(const target of ['8-12','8–12','AMRAP','30 seconds','10 each direction']) assert.equal(context.getPrescribedRepsForSet({...exercise,reps:target},1),null);
+for(const target of ['8-12','8–12','AMRAP','20 sec rest 30 sec']) assert.equal(context.getPrescribedRepsForSet({...exercise,reps:target},1),null);
 assert.equal(context.getPrescribedRepsForSet({...exercise,reps:'10 reps per side'},1),10);
 vm.runInContext('existingSetLogs=[];',context);
 // Parse the real rendered inputs; only weight is manually entered, not reps.
@@ -45,3 +45,45 @@ assert.match(mobile,/position: fixed/);assert.match(mobile,/--session-keyboard-i
 const theme=fs.readFileSync('css/facility-styles.css','utf8');
 assert.match(theme,/session-logging-mode \.set-log-actions \{\s*position:fixed/,'facility theme must not restore the overlapping static footer');
 console.log('Mobile controls retain their fixed position above navigation and account for keyboard occlusion');
+
+const timeFrom=html=>html.match(/class="set-time-input"[^>]*value="([^"]*)"/)?.[1];
+const timed={id:'timed',input_type:'time',sets:2,reps:'20 sec/side, 30 seconds'};
+assert.equal(timeFrom(context.renderInputsForExerciseType(timed,null,1)),'20');
+assert.equal(timeFrom(context.renderInputsForExerciseType(timed,null,2)),'30');
+assert.equal(timeFrom(context.renderInputsForExerciseType(timed,{time_value:'17 sec'},1)),'17 sec','saved actual time remains unchanged');
+assert.equal(timeFrom(context.renderInputsForExerciseType({...timed,reps:'20.5 sec'},null,1)),'20.5');
+assert.equal(timeFrom(context.renderInputsForExerciseType({...timed,reps:'0 sec'},null,1)),'0');
+assert.equal(context.getPrescribedRepsForSet({...exercise,reps:'20 sec/side'},1),20);
+assert.equal(context.getPrescribedNumberForSet({...timed,reps:'20-30 sec'},1),null);
+inputs.clear();inputs.set('.set-time-input',{value:timeFrom(context.renderInputsForExerciseType(timed,null,1)),checkValidity:()=>true,reportValidity(){},focus(){}});
+activeRow={dataset:{exerciseId:'timed',setNumber:'1',inputType:'time'},querySelector:selector=>inputs.get(selector)||null,querySelectorAll:()=>[...inputs.values()]};
+await context.saveCurrentSetAndGoToStep(1);
+assert.equal(writes.at(-1).time_value,'20');assert.equal(writes.at(-1).completed,true);
+console.log('Numeric-prefix timed defaults, units/per-side suffixes, saved-time preservation, and Next saving without retyping passed');
+
+const distanceFrom=html=>html.match(/class="set-distance-input"[^>]*value="([^"]*)"/)?.[1];
+const distance={id:'distance',input_type:'distance',sets:2,reps:'20 yards, 30 meters'};
+assert.equal(distanceFrom(context.renderInputsForExerciseType(distance,null,1)),'20');
+assert.equal(distanceFrom(context.renderInputsForExerciseType(distance,null,2)),'30');
+assert.equal(distanceFrom(context.renderInputsForExerciseType(distance,{distance_value:'18 yards'},1)),'18 yards');
+inputs.clear(); inputs.set('.set-distance-input',{value:'20',checkValidity:()=>true,reportValidity(){},focus(){}});
+activeRow={dataset:{exerciseId:'distance',setNumber:'1',inputType:'distance'},querySelector:selector=>inputs.get(selector)||null,querySelectorAll:()=>[...inputs.values()]};
+await context.saveCurrentSetAndGoToStep(1);assert.equal(writes.at(-1).distance_value,'20');assert.equal(writes.at(-1).completed,true);
+inputs.clear();const checkbox={checked:false,value:'',checkValidity:()=>true,reportValidity(){},focus(){}};inputs.set('.set-completed-input',checkbox);
+activeRow={dataset:{exerciseId:'completion',setNumber:'1',inputType:'completion'},querySelector:selector=>inputs.get(selector)||null,querySelectorAll:()=>[...inputs.values()]};
+await context.saveCurrentSetAndGoToStep(1);assert.equal(writes.at(-1).completed,true);assert.equal(checkbox.checked,true,'Next completes checkbox-only sets');
+assert.equal(writes.at(-1).reps_completed,null,'completion does not invent numeric results');
+// Finish marks only the current completion-only set; prior untouched sets remain incomplete.
+activeRow.dataset.setNumber='2';checkbox.checked=false;
+context.document.querySelector=selector=>selector.includes(' .set-log-row')?activeRow:{querySelector:()=>activeRow};
+context.document.querySelectorAll=selector=>selector==='.set-log-row'?[activeRow]:[];
+vm.runInContext("getWorkoutSessionSteps=()=>[1,2].map(setNumber=>({exercise:{id:'completion',input_type:'completion'},setNumber}));renderWorkoutSession=()=>{};updateWorkoutSessionHistory=()=>{};scrollWorkoutSessionViewIntoPlace=()=>{};workoutSessionView='logging';",context);
+context.window.confirm=()=>true;
+await context.finishWorkoutSession();
+assert.equal(writes.at(-1).length,1);assert.equal(writes.at(-1)[0].set_number,2);assert.equal(writes.at(-1)[0].completed,true);
+console.log('Distance defaults and explicit Next/Finish completion-only actions save without extra typing or checkbox clicks');
+
+for(const target of ['6/side','6 / side','6/Side','6 per side'])assert.equal(context.getPrescribedRepsForSet({...exercise,reps:target},1),6);
+assert.equal(repsFrom(context.renderInputsForExerciseType({...exercise,reps:'6/side'},null,1)),'6');
+assert.equal(context.getPrescribedRepsForSet({...exercise,reps:'6/8'},1),null,'two-number targets are not guessed');
+console.log('Slash-side rep targets autofill their numeric portion without confusing ranges or split numeric targets');

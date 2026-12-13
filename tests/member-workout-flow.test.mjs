@@ -80,13 +80,14 @@ assert.equal(context.getWorkoutDemoUrl('javascript:alert(1)'), '');
 assert.equal(context.getWorkoutDemoUrl('https://example.com/demo'), 'https://example.com/demo');
 console.log('Member workout flow checks passed');
 
-// Empty sets can advance, then Finish must ask before leaving them incomplete.
+// Empty custom-result sets can advance, then Finish asks before leaving them incomplete.
+row.dataset.inputType = "custom";
 vm.runInContext(`
   updateWorkoutSessionHistory = () => {};
   workoutSessionView = "logging";
   getWorkoutSessionSteps = () => [
-    {exercise:{id:'exercise-1',input_type:'completion'},setNumber:1},
-    {exercise:{id:'exercise-1',input_type:'completion'},setNumber:2}
+    {exercise:{id:'exercise-1',input_type:'custom'},setNumber:1},
+    {exercise:{id:'exercise-1',input_type:'custom'},setNumber:2}
   ];
   goToSessionStep = index => { window.nextStep = index; };
 `, context);
