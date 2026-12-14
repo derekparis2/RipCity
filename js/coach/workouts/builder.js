@@ -480,17 +480,17 @@ function createExerciseCard(index) {
           <div class="exercise-template-suggestions hidden" data-exercise-template-suggestions></div>
         </label>
 
-        <label>
+        <label class="exercise-sets-field">
           Sets
           <input type="number" class="exercise-sets" placeholder="3" />
         </label>
 
-        <label>
+        <label class="exercise-target-field">
           <span data-exercise-target-label>Reps / Set Targets</span>
           <input type="text" class="exercise-reps" placeholder="5 or 5,4,3,4,5" />
         </label>
 
-        <label>
+        <label class="exercise-tracking-field">
           Input
           <select class="exercise-input-type">
             <option value="weight_reps">Weight + Reps</option>
