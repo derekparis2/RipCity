@@ -11720,8 +11720,6 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
 .lifting-history-card summary > span { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
 .lifting-history-card section { margin:12px 0; border-top:1px solid var(--border); padding-top:10px; }
 .lifting-history-card section p { margin:6px 0; font-size:14px; }
-.platform-habits-dialog { width:min(620px,calc(100% - 24px)); max-height:85dvh; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--text); box-sizing:border-box; }
-.platform-habits-dialog::backdrop { background:#0009; }
 .platform-habit-form { display:grid; gap:10px; border-top:1px solid var(--border); padding:14px 0; }
 .platform-habit-form label { display:grid; gap:5px; }
 .platform-habit-form label:has([type=checkbox]) { display:flex; align-items:center; }
@@ -11732,5 +11730,7 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
  .block-completion-settings { grid-template-columns:minmax(0,1fr); }
  .block-completion-settings select,.block-completion-settings input { font-size:16px; }
  .assignment-availability { max-width:100%; }
- .platform-habits-dialog { padding:12px; }
 }
+
+.platform-habits-section { margin-top: 18px; }
+.platform-habits-section > summary { font-weight: 700; cursor: pointer; padding: 8px 0; }

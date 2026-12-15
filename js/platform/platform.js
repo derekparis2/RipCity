@@ -229,6 +229,19 @@
       </form>
     `;
 
+    if (mode === "edit") {
+      container.insertAdjacentHTML("beforeend", `<details class="platform-config-section platform-habits-section" data-facility-habits><summary>Habits</summary><p>Habit changes save separately from the facility settings above.</p><div data-facility-habit-editor></div></details>`);
+      const section = container.querySelector('[data-facility-habits]');
+      const editor = section.querySelector('[data-facility-habit-editor]');
+      section.addEventListener('toggle', async () => {
+        if (!section.open || section.dataset.loaded || section.dataset.loading) return;
+        section.dataset.loading = 'true';
+        try {
+          if (await editFacilityHabits(config.id, editor)) section.dataset.loaded = 'true';
+        } finally { delete section.dataset.loading; }
+      });
+    }
+
     const form = container.querySelector("form");
     form.facilityModuleSettings = structuredClone(config.modules);
     form.facilityProgramKeys = Object.keys(config.programs);
@@ -479,7 +492,6 @@
         </div>
         <div class="platform-facility-actions">
           <button class="outline-btn" type="button" data-edit-facility="${facility.facility_id}">Configure</button>
-          <button class="outline-btn" type="button" data-edit-habits="${facility.facility_id}">Habits</button>
           <button class="outline-btn" type="button" data-invite-admin="${facility.facility_id}" ${facility.facility_status !== "active" ? "disabled" : ""}>Copy First Admin Link</button>
           <button class="primary-btn" type="button" data-enter-facility="${facility.facility_id}" ${facility.facility_status !== "active" ? "disabled" : ""}>Enter Admin Mode</button>
         </div>
@@ -498,25 +510,31 @@
     renderFacilities();
   }
 
-  async function editFacilityHabits(facilityId) {
+  async function editFacilityHabits(facilityId, editor) {
+    editor.textContent = "Loading habits…";
     try {
       const {data, error} = await db.rpc('get_platform_facility_habits', {p_facility_id:facilityId});
       if(error)throw error;
-      let dialog = document.getElementById('platform-habits-dialog');
-      if(!dialog) { dialog=document.createElement('dialog'); dialog.id='platform-habits-dialog'; dialog.className='platform-habits-dialog'; document.body.append(dialog); }
-      dialog.innerHTML=`<div class="panel-heading"><h3>${escapeHtml(facilities.find(f=>f.facility_id===facilityId)?.facility_name || "Facility")} habits</h3><button type="button" class="outline-btn" data-close-habits>Close</button></div><p>Edit names and descriptions, add habits, or deactivate them. Saved completion history is retained. Each new habit earns one point per day. Active habits determine daily and weekly score totals; streaks still require four habits per day.</p><div data-habit-forms>${[...(data || []), {id:null,name:'',description:'',active:true}].map(habit=>`<form class="platform-habit-form" data-habit-id="${escapeHtml(habit.id || '')}"><h4>${habit.id?'Edit habit':'Add habit'}</h4><label>Name<input name="habit_name" required maxlength="120" value="${escapeHtml(habit.name)}" /></label><label>Description<textarea name="habit_description" maxlength="1000">${escapeHtml(habit.description)}</textarea></label><label><input name="habit_active" type="checkbox" ${habit.active?'checked':''} /> Active</label><button class="primary-btn" type="submit">${habit.id?'Save habit':'Add habit'}</button><p data-habit-feedback role="status"></p></form>`).join('')}</div>`;
-      dialog.querySelector('[data-close-habits]').addEventListener('click',()=>dialog.close());
-      dialog.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async event=>{
+      if (!editor.isConnected) return false;
+      editor.innerHTML=`<p>Edit names and descriptions, add habits, or deactivate them. Saved completion history is retained. Each new habit earns one point per day. Active habits determine daily and weekly score totals; streaks still require four habits per day.</p><div data-habit-forms>${[...(data || []), {id:null,name:'',description:'',active:true}].map(habit=>`<form class="platform-habit-form" data-habit-id="${escapeHtml(habit.id || '')}"><h4>${habit.id?'Edit habit':'Add habit'}</h4><label>Name<input name="habit_name" required maxlength="120" value="${escapeHtml(habit.name)}" /></label><label>Description<textarea name="habit_description" maxlength="1000">${escapeHtml(habit.description)}</textarea></label><label><input name="habit_active" type="checkbox" ${habit.active?'checked':''} /> Active</label><button class="primary-btn" type="submit">${habit.id?'Save habit':'Add habit'}</button><p data-habit-feedback role="status"></p></form>`).join('')}</div>`;
+      editor.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async event=>{
         event.preventDefault();const button=form.querySelector('button'), feedback=form.querySelector('[data-habit-feedback]');button.disabled=true;
         try {
           const {error}=await db.rpc('save_platform_facility_habit',{p_facility_id:facilityId,p_habit_id:form.dataset.habitId || null,p_name:form.elements.habit_name.value,p_description:form.elements.habit_description.value,p_active:form.elements.habit_active.checked});
           if(error)throw error;
           // Refresh only this catalog after an explicit save, never other facilities.
-          await editFacilityHabits(facilityId);showMessage('Habit saved. Members see the changes when they reload.');
+          if (await editFacilityHabits(facilityId, editor)) showMessage('Habit saved. Members see the changes when they reload.');
         }catch(error){feedback.textContent=error.message || 'Could not save habit.';button.disabled=false;}
       }));
-      if(!dialog.open)dialog.showModal();
-    } catch(error) { showMessage(error.message || 'Could not load habits.',true); }
+      return true;
+    } catch(error) {
+      if (!editor.isConnected) return false;
+      const section = editor.closest('[data-facility-habits]');
+      if (section) delete section.dataset.loaded;
+      editor.textContent = (error.message || 'Could not load habits.') + ' Close and reopen Habits to try again.';
+      showMessage(error.message || 'Could not load habits.',true);
+      return false;
+    }
   }
 
   async function editFacility(facilityId) {
@@ -628,8 +646,6 @@
     window.location.href = "login.html";
   });
   list.addEventListener("click", event => {
-    const habitButton = event.target.closest("[data-edit-habits]");
-    if(habitButton) { editFacilityHabits(habitButton.dataset.editHabits); return; }
     const editButton = event.target.closest("[data-edit-facility]");
     if (editButton) editFacility(editButton.dataset.editFacility);
     const enterButton = event.target.closest("[data-enter-facility]");
