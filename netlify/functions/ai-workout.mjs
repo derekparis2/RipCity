@@ -21,6 +21,19 @@ export function sessionTitle(title, week, day) {
   while (prefix.test(base)) base = base.replace(prefix, '').trim();
   return (`Week ${week} ${day}` + (base ? ` — ${base}` : '')).slice(0, 120);
 }
+// Read every active facility exercise instead of rejecting a growing catalog.
+// Stable ordering keeps short references deterministic across pagination.
+export async function loadAIExerciseLibrary(read, facilityId) {
+  const library = [];
+  const pageSize = 200;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await read(`/rest/v1/exercise_templates?select=id,name,input_type,description,video_url,equipment,category,is_unilateral&facility_id=eq.${facilityId}&active=eq.true&order=name.asc,id.asc&limit=${pageSize}&offset=${offset}`);
+    if (!Array.isArray(page)) fail('Could not load the facility exercise library.', 502, true);
+    library.push(...page);
+    if (page.length < pageSize) return library;
+  }
+}
+
 export function validateDraft(raw, library, bindings = new Map()) {
   const templates = new Map(library.flatMap((row, index) => [[row.id, row], [`exercise_${index + 1}`, row]]));
   const title = text(raw?.title, 120, true, 'workout title');
@@ -283,8 +296,7 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         if (program && (!program.enabled || program.module_overrides?.workouts === false)) fail('Workouts are disabled for this program.', 403);
       }
       // Template RLS also checks active access/support expiry. Never send member records.
-      const library = await read(`/rest/v1/exercise_templates?select=id,name,input_type,description,video_url,equipment,category,is_unilateral&facility_id=eq.${body.facility_id}&active=eq.true&order=name&limit=301`);
-      if (library.length > 300) fail('This preview supports libraries of up to 300 exercises.');
+      const library = await loadAIExerciseLibrary(read, body.facility_id);
       let plan = null;
       let session = null;
       let bindings = new Map();
@@ -326,7 +338,14 @@ export function createHandler({ env = process.env, fetcher = fetch, logger = con
         ...(entry.new_exercise ? { new_exercise: entry.new_exercise } : { template_id: `exercise_${library.findIndex(row => row.id === entry.exercise_template_id) + 1}` }) }));
       const allowedReferences = library.flatMap((entry, index) => [entry.id, `exercise_${index + 1}`]);
       const responseWorkoutSchema = JSON.parse(JSON.stringify(workoutSchema));
-      responseWorkoutSchema.properties.blocks.items.properties.exercises.items.properties.template_id.enum = [...allowedReferences, null];
+      const referenceSchema = responseWorkoutSchema.properties.blocks.items.properties.exercises.items.properties.template_id;
+      if (library.length <= 300) referenceSchema.enum = [...allowedReferences, null];
+      else {
+        // Large enums can hit provider schema limits. Keep their shape bounded;
+        // validateDraft still resolves every alias/UUID against this full,
+        // authenticated facility library before a draft is accepted.
+        referenceSchema.pattern = '^(?:exercise_[1-9][0-9]*|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
+      }
       const batchSchema = object({ sessions: { type: 'array', minItems: batchSlots?.length || 1, maxItems: batchSlots?.length || 4,
         items: object({ session_index: { type: 'integer', enum: body.session_indices || [] }, workout: responseWorkoutSchema }, ['session_index','workout']) } }, ['sessions']);
       const generationBody = { systemInstruction: { parts: [{ text: instruction }] },
