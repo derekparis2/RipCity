@@ -110,3 +110,14 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
   .workout-session-body.session-logging-mode .session-step-card.active { grid-template-rows: auto auto; overflow: visible; }
   .workout-session-body .session-checklist-block { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Keep navigation and preview as separate buttons inside each visual block card. */
+.workout-session-body .session-block-nav-item { position: relative; flex: 0 0 148px; width: 148px; min-width: 0; }
+.workout-session-body .session-block-nav-item > .session-block-nav { height: 100%; }
+.workout-session-body .session-block-nav-item > .session-block-nav > span:first-child { padding-right: 24px; }
+.workout-session-body .session-block-tab-preview { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.workout-session-body .session-block-tab-preview:hover { background: var(--surface); }
+.workout-session-body .session-block-tab-preview:focus-visible { outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .workout-session-body .session-block-nav-item { flex-basis: 120px; width: 120px; }
+}

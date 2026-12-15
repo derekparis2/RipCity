@@ -3,6 +3,138 @@
 Use this runbook for every V2 pull request and staging deployment. It keeps
 feature review, database changes, and the eventual production release separate.
 
+## Testing Checkpoint — December 14, 2026
+
+Current package: `derek/remaining-fixes`. Recorded against commit `7380306`
+plus the uncommitted block-card preview changes and this checkpoint. Derek
+handles commits, migrations, PRs, and merging. The older V2 environment/runbook
+sections below are historical; use the current feature PR's Netlify preview
+and staging Supabase project `xjgmjliqqkhfnqphigbk` for this package.
+
+### Verified: automated and local database checks
+
+- **65 automated test files passed** after moving block previews into the cards.
+- Checklist vs. tracked flow, whole-list rounds, one entry per checklist exercise,
+  actual completion math, retry behavior, and preserved tracked set order.
+- AI checklist validation, direct editing, and draft restoration; hidden Sets/Input
+  controls and preservation of normal tracked controls.
+- Availability includes group, member, facility-wide, and shared-member overlap;
+  removed assignments are excluded. Group colors remain stable when the selection
+  order changes, shared assignments retain both groups, and legends/date labels
+  identify groups without relying only on color.
+- Member history search/pagination, bodyweight `0`, partial results, and retained
+  results from removed program workouts.
+- Library pagination beyond 200 rows, two-facility isolation, and clearing stale
+  suggestions when another facility's load fails.
+- Testing Day copy preserves test order/settings while clearing old identities,
+  date, roster, and results; cancel leaves the existing builder intact.
+- Success feedback is green only for explicit success and clears for errors or
+  progress messages. Workout-review filters and pagination still pass.
+- Local PostgreSQL runtime executed both new migrations. Checked idempotent
+  checklist completion, no fabricated individual set logs, denied cross-facility
+  completion/read/write attempts, owner-only habit access, and checklist settings
+  surviving program clone/refresh. Checklist-only activity also prevents replacing
+  an already-started assignment.
+- `git diff --check` passed. No production data was used for these checks.
+
+### Verified: local browser fixtures
+
+These used the actual renderers/styles with fake data, not a live signed-in
+staging or production workflow.
+
+- Builder: library suggestions/selecting an exercise, checklist rounds/target
+  controls, phone-sized layout, and selecting an occupied availability date.
+- Member checklist: full list visible; Complete block advances to strength and
+  updates progress.
+- Desktop resizing: large to smaller/shorter window, no horizontal overflow,
+  document scrolling reaches Complete block and Next without changing zoom.
+- Popup: full prescription displayed; Close and Escape restore the trigger;
+  typed weight `225` and the current set remain intact. Outside-click closure
+  is covered by the automated popup test.
+- **Latest block-card change:** separate eye/preview button on each card opens
+  that specific block, including a different block from the current one. It does
+  not navigate or clear entries. Main card still navigates. Removed the separate
+  View block row. Phone layout for these latest eye buttons still needs review.
+
+### Observed from Derek's screenshots
+
+The checklist builder, member warmup list, tracked exercise screen, availability
+calendar/group selection, and block navigation are rendering in the preview.
+These screenshots alone do not confirm a complete save/assign/logging round trip.
+
+### Latest clarification and pause point
+
+Derek clarified that the requested exercise history belongs **inside the member
+workout**, with a History button for the current exercise opening a popup of past
+dates, sets, weights, reps, and other results. The separate Workout History tab
+is not the feature he originally meant.
+
+**Paused at Derek's request before implementation.** Only source inspection was
+done for this popup. Tomorrow: add the exercise-level History button/dialog,
+match historical cloned exercises by library ID with an exact-name fallback for
+legacy records, scope reads to the current member and facility, exclude the
+current assignment, and preserve the current set and unsaved entries on close.
+Add loading/empty/error states and older-result pagination. No history popup code
+or additional migration has been written yet. Update the live-test list below to
+test this popup as the primary history workflow once implemented.
+
+### Resume Tomorrow: live preview checklist
+
+Confirm the deployed preview includes the latest commit. Check migration history;
+apply these **only if not already applied**, in this order, on staging first:
+
+1. `20261214120000_checklist_workout_blocks.sql`
+2. `20261214130000_platform_habit_controls.sql`
+
+The staging/production application state of these two migrations was not
+confirmed in this chat. Do not rerun older migrations blindly.
+
+- [ ] **Start here: member block cards and popup.** Preview another block with its
+  eye button, close it, and confirm the current exercise/set and typed weight stay
+  unchanged. Main card should still jump to that block. Check single-block workouts
+  too. Repeat on a real phone, including Close/Escape where applicable and tapping
+  outside. Confirm the old View block row and "No individual results required"
+  line are gone.
+- [ ] **Member full workout.** Complete checklist, refresh/reopen, finish normal
+  tracked sets, then finish the workout. Verify calendar checkmark/progress and
+  coach review agree. Exercise standard Next/defaults and partial finish behavior.
+  Resize the real desktop browser after entering results.
+- [ ] **Workout History.** Training Calendar → Workout History (beside Schedule
+  and Performance). Search a completed workout/exercise and verify actual weights,
+  reps, zero bodyweight, and results remain after reload.
+- [ ] **Builder create/assign.** Checklist plus tracked blocks; verify save/reopen
+  retains mode and rounds. Assign to several groups and check the green success
+  confirmation appears only after successful creation/assignment. Check desktop
+  calendar/recipient columns and phone stacking.
+- [ ] **Colored availability.** Select/deselect multiple groups; match legend colors
+  to occupied dates. Try a shared workout and a member in overlapping groups.
+  Verify dot colors/selected-day assignment labels for builder, Assign Again, and
+  program launch; switch to an individual recipient too.
+- [ ] **Coach dashboard/planner.** Workout Completion starts closed. Open it, use
+  date/group/search filters, inspect actual member results, and try expand/collapse
+  and Close on phone and desktop. Inspect calendar workout prescriptions.
+- [ ] **AI full save/launch.** Use a small one-week program with checklist prep and
+  tracked strength. Edit targets/rounds, save, launch to a fake group/member, and
+  verify the member receives the exact previewed program. Check Each Side, tempo,
+  and new-exercise approval. Long-program/provider reliability remains a separate
+  live stress check; unit tests do not prove Gemini availability.
+- [ ] **Testing Day reuse.** Review an old/completed Testing Day → Copy to Builder.
+  Choose a fresh date/roster and save/schedule. Confirm original results are intact.
+- [ ] **Owner Configure → Habits.** Open the collapsible section; add/edit/deactivate
+  a habit and refresh a member page. Check historical completion logs are retained
+  and ordinary staff cannot use owner-only controls. Active habit count affects
+  score totals; the existing four-habits-per-day streak rule remains.
+- [ ] **Two-facility live library check.** Add/search/edit an exercise in facility A;
+  confirm facility B has a separate catalog. Recheck after switching facilities.
+- [ ] **Search description.** Source copy is reviewed: "OneBetter Performance helps
+  coaches create training programs and helps members track workouts, build habits,
+  and see their progress." It is in index/login metadata; Google's displayed
+  snippet/index update has not been verified and may use different wording.
+
+Do not treat these remaining live checks as passed until Derek or the coach
+reports the result. Record any failure's page, account role, device/window size,
+action, and exact message.
+
 ## Environment Map
 
 | Environment | Git branch | Web URL | Supabase | Data |

@@ -11774,7 +11774,6 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
   #coach-workouts-message.workout-success-message:not([hidden]) { left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); max-width: none; }
 }
 
-.session-block-preview-button { width: 100%; margin-bottom: 12px; text-align: left; min-height: 44px; }
 .session-block-preview-dialog { width: min(640px, calc(100vw - 28px)); max-width: none; max-height: min(80dvh, 760px); box-sizing: border-box; padding: 0; margin: auto; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 16px 64px #0008; }
 .session-block-preview-dialog::backdrop { background: #000a; }
 .session-block-preview-content { padding: 20px; overflow-wrap: anywhere; }

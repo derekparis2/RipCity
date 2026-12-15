@@ -19,3 +19,11 @@ context.openWorkoutBlockPreview(block,trigger);dialog.events.click({target:dialo
 assert.equal(vm.runInContext('currentSessionStepIndex',context),4);assert.equal(vm.runInContext("workoutSetDrafts.get('squat:2').weight",context),225,'opening and closing never rebuilds the logging form');
 assert.equal(nodes.size,1,'one dialog is reused');
 console.log('Block popup contents, close/backdrop handling, focus restoration and draft/set preservation passed.');
+context.window.RipCityUI.attr=context.window.RipCityUI.text;
+const tab=context.renderWorkoutBlockTab(block,1,7,{complete:0,total:6},false);
+assert.match(tab,/data-session-step-index="7"/,'the card retains direct navigation');
+assert.match(tab,/data-preview-block-index="1"/,'preview targets this card rather than the active block');
+assert.match(tab,/<\/button>\s*<button class="session-block-tab-preview"/,'preview and navigation are sibling buttons');
+assert.match(tab,/aria-haspopup="dialog"/);
+assert.match(tab,/Preview Strength &lt;A&gt;/);
+console.log('Block cards expose separate, accessible navigation and preview actions.');

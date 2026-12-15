@@ -152,28 +152,17 @@ function renderWorkoutSession() {
         <span class="session-saved-count">${getCompletedSetCount()}/${getTotalSetCount()} complete</span>
       </div>
 
-      <nav class="session-block-navigation" aria-label="Workout blocks"${blocks.length === 1 ? " hidden" : ""}>
+      <nav class="session-block-navigation" aria-label="Workout blocks">
         ${blocks.map((block, blockIndex) => {
           const firstStepIndex = getBlockStartStepIndex(block, steps);
           const progress = getBlockStepProgress(block, steps);
 
-          return `
-          <button
-            class="session-block-nav session-block-tone-${blockIndex % 5} ${blockIndex === activeBlockIndex ? "active" : ""} ${progress.complete === progress.total ? "complete" : ""}"
-            type="button"
-            data-session-step-index="${firstStepIndex}"
-            aria-label="Go to ${window.RipCityUI.attr(block.name)}"
-          >
-            <span>Block ${blockIndex + 1}</span>
-            <strong>${window.RipCityUI.text(block.name)}</strong>
-            <small>${progress.complete}/${progress.total} complete</small>
-          </button>
-        `;
+          return renderWorkoutBlockTab(block, blockIndex, firstStepIndex, progress, blockIndex === activeBlockIndex);
         }).join("")}
       </nav>
 
       <div class="session-step-list">
-        ${activeStep.checklist ? renderChecklistBlock(activeBlock) : `<button class="outline-btn session-block-preview-button" type="button" data-view-block aria-haspopup="dialog">View block · ${activeBlockExercises.length} exercises</button>${renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}`}
+        ${activeStep.checklist ? renderChecklistBlock(activeBlock) : renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}
       </div>
     </div>
   `;
@@ -211,10 +200,15 @@ function renderWorkoutSession() {
     });
   });
 
-  container.querySelector('[data-view-block]')?.addEventListener('click', event => openWorkoutBlockPreview(activeBlock, event.currentTarget));
+  container.querySelectorAll('[data-preview-block-index]').forEach(button => {
+    button.addEventListener('click', event => {
+      const block = blocks[Number(event.currentTarget.dataset.previewBlockIndex)];
+      if (block) openWorkoutBlockPreview(block, event.currentTarget);
+    });
+  });
   container.querySelector('[data-complete-checklist]')?.addEventListener('click', completeChecklistBlock);
   const blockNav = container.querySelector(".session-block-navigation");
-  const activeTab = blockNav?.querySelector(".session-block-nav.active");
+  const activeTab = blockNav?.querySelector(".session-block-nav.active")?.closest(".session-block-nav-item");
   if (blockNav && activeTab) {
     blockNav.scrollLeft = Math.max(0, activeTab.offsetLeft - blockNav.offsetLeft - (blockNav.clientWidth - activeTab.offsetWidth) / 2);
   }
@@ -815,4 +809,16 @@ function openWorkoutBlockPreview(block, trigger) {
   dialog.querySelector('[data-close-block-preview]').addEventListener('click', () => dialog.close());
   if (!dialog.open) dialog.showModal();
   document.body.classList.add('has-session-block-preview');
+}
+
+function renderWorkoutBlockTab(block, index, firstStepIndex, progress, active) {
+  const text = window.RipCityUI.text, attr = window.RipCityUI.attr;
+  return `<div class="session-block-nav-item" role="group" aria-label="${attr(block.name)}">
+    <button class="session-block-nav session-block-tone-${index % 5} ${active ? 'active' : ''} ${progress.complete === progress.total ? 'complete' : ''}" type="button" data-session-step-index="${firstStepIndex}" aria-label="Go to ${attr(block.name)}" ${active ? 'aria-current="step"' : ''}>
+      <span>Block ${index + 1}</span><strong>${text(block.name)}</strong><small>${progress.complete}/${progress.total} complete</small>
+    </button>
+    <button class="session-block-tab-preview" type="button" data-preview-block-index="${index}" aria-label="Preview ${attr(block.name)}" title="Preview ${attr(block.name)}" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+  </div>`;
 }
