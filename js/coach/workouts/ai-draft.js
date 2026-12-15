@@ -191,6 +191,16 @@
         const blockDetails = add('details', '', editor); blockDetails.className = 'ai-draft-block-heading';
         const blockSummary = add('summary', block.name, blockDetails);
         field(blockDetails, 'Block name', block, raw?.blocks?.[blockIndex], 'name', { required: true, max: 80, onChange: value => { blockSummary.textContent = value; } });
+        block.checklist_rounds ??= 1;
+        const flowLabel = add('label', '', blockDetails); flowLabel.className = 'ai-draft-field';
+        add('span', 'Member flow', flowLabel);
+        const flow = add('select', '', flowLabel);
+        for (const [value, label] of [['tracked','Track exercises'],['checklist','Checklist — complete together']]) { const option = add('option', label, flow); option.value = value; }
+        flow.value = block.completion_mode || 'tracked';
+        const rounds = field(blockDetails, 'Checklist rounds', block, raw?.blocks?.[blockIndex], 'checklist_rounds', { numeric: true, min: 1, upper: 20 });
+        const syncRounds = () => { if (rounds) rounds.closest('label').hidden = flow.value !== 'checklist'; };
+        syncRounds();
+        flow.addEventListener('change', () => { block.completion_mode = flow.value; raw.blocks[blockIndex].completion_mode = flow.value; syncRounds(); result.locally_edited = true; checkpoint(); });
         for (const [exerciseIndex, exercise] of block.workout_exercises.entries()) {
           const row = add('details', '', editor); row.className = 'ai-draft-exercise';
           row.dataset.exerciseIndex = String(exerciseIndex); row.dataset.blockIndex = String(blockIndex); row.dataset.workoutIndex = String(index);

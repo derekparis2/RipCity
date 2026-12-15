@@ -223,6 +223,8 @@ async function loadWorkoutAssignment(assignmentId) {
         workout_blocks (
           id,
           name,
+          completion_mode,
+          checklist_rounds,
           block_order,
           workout_exercises (
             id,
@@ -264,7 +266,7 @@ async function userCanAccessAssignment(assignment) {
 
 async function loadExistingSetLogs(assignmentId) {
   const { data, error } = await db
-    .from("exercise_set_logs")
+    .from("workout_activity_logs")
     .select("*")
     .eq("workout_assignment_id", assignmentId)
     .eq("member_profile_id", workoutMemberProfile.id);

@@ -18,28 +18,26 @@ function showExerciseLibraryMessage(message, isError = false) {
 function isMissingExerciseLibraryError(error) {
   return error?.code === "42P01" ||
     error?.code === "PGRST205" ||
-    /exercise_templates/i.test(error?.message || "");
+    /(?:could not find.*exercise_templates|relation.*exercise_templates.*does not exist)/i.test(error?.message || "");
 }
 
 async function loadExerciseTemplates(facilityId) {
-  const { data, error } = await db
-    .from("exercise_templates")
-    .select("*")
-    .eq("facility_id", facilityId)
-    .eq("active", true)
-    .order("name", { ascending: true });
-
-  if (error) {
-    if (isMissingExerciseLibraryError(error)) {
-      exerciseLibraryAvailable = false;
-      return [];
+  exerciseTemplates = [];
+  exerciseLibraryAvailable = false;
+  if (!facilityId) throw new Error('Choose a facility before loading exercises.');
+  const data = [];
+  for(let offset=0;;offset+=200) {
+    const response = await db.from('exercise_templates').select('*').eq('facility_id',facilityId).eq('active',true)
+      .order('name',{ascending:true}).order('id',{ascending:true}).range(offset,offset+199);
+    if(response.error) {
+      if(isMissingExerciseLibraryError(response.error))return [];
+      throw response.error;
     }
-
-    throw error;
+    data.push(...(response.data || []));
+    if(!response.data || response.data.length<200)break;
   }
-
   exerciseLibraryAvailable = true;
-  return data || [];
+  return data.filter(template=>template.facility_id===facilityId);
 }
 
 function getExerciseTemplateLabel(template) {

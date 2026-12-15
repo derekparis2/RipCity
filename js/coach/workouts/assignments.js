@@ -266,14 +266,14 @@ async function removeWorkoutAssignment(assignmentId) {
 async function getAssignmentLogWarning(assignmentId) {
   try {
     const { count, error } = await db
-      .from("exercise_set_logs")
+      .from("workout_activity_logs")
       .select("id", { count: "exact", head: true })
       .eq("workout_assignment_id", assignmentId);
 
     if (error) throw error;
     if (!count) return "";
 
-    return `Warning: this also removes ${count} saved set log${count === 1 ? "" : "s"} for this assignment.`;
+    return `Warning: this also removes ${count} saved progress record${count === 1 ? "" : "s"} for this assignment.`;
   } catch (error) {
     console.error(error);
     return "Warning: saved set logs could not be checked. Removing this assignment may also remove workout history.";

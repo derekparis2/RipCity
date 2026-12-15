@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const context=vm.createContext({document:{addEventListener(){}},window:{RipCityUI:{text:value=>String(value).replaceAll('<','&lt;')}}});
+vm.runInContext(fs.readFileSync('js/coach/workouts/assignment-availability.js','utf8'),context);
+const workout=(id,type,target,date='2026-12-14',removed=false)=>({id,title:'Strength',workout_assignments:[{id,target_type:type,assigned_date:date,calendar_removed_at:removed?'2026-12-15':null,...target}]});
+const workouts=[workout('facility','facility',{}),workout('shared','group',{target_group_id:'g1'}),workout('other-team','group',{target_group_id:'g2'}),workout('direct','member',{target_member_profile_id:'m1'}),workout('foreign-team','group',{target_group_id:'foreign'}),workout('removed','group',{target_group_id:'g1'},'2026-12-14',true)];
+const memberships=[{group_id:'g1',member_profile_id:'m1'},{group_id:'g2',member_profile_id:'m1'},{group_id:'foreign',member_profile_id:'foreign-member'}];
+assert.equal(context.getAssignmentAvailabilityRows('member',['m1'],workouts,memberships).map(row=>row.workoutId).join(','),'facility,shared,other-team,direct');
+assert.equal(context.getAssignmentAvailabilityRows('group',['g1'],workouts,memberships).map(row=>row.workoutId).join(','),'facility,shared,other-team,direct','group availability includes member direct assignments and overlapping groups');
+assert.equal(context.getAssignmentAvailabilityRows('group',[],workouts,memberships).length,1,'no selection never exposes other rosters');
+assert.equal(context.getAssignmentAvailabilityRows('facility',[],workouts,memberships).length,5);
+vm.runInContext(fs.readFileSync('js/coach/workouts/programming-calendar.js','utf8'),context);
+const html=context.renderCalendarWorkoutPrescription({description:'<unsafe>',workout_blocks:[{name:'Prep',completion_mode:'checklist',checklist_rounds:2,workout_exercises:[{name:'Row',sets:1,reps:'8',is_unilateral:true,tempo:'3-1-X-0',rest_time:'30 sec'}]}]});
+assert.match(html,/Checklist · 2 rounds/);assert.match(html,/8 each side/);assert.match(html,/Tempo 3-1-X-0/);assert.match(html,/Rest 30 sec/);assert.doesNotMatch(html,/<unsafe>/);
+console.log('Availability includes inherited/overlapping schedules, excludes removed/foreign targets, and calendar previews preserve prescriptions.');

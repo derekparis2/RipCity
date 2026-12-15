@@ -50,6 +50,8 @@ const COACH_WORKOUT_ASSIGNMENT_SELECT = `
     workout_blocks (
       id,
       name,
+          completion_mode,
+          checklist_rounds,
       block_order,
       workout_exercises (
         id,
@@ -1294,14 +1296,14 @@ function openCoachWorkoutDetail(rowIndex, memberProfileId, trigger = null) {
 
     <div class="coach-result-overview">
       <span><small>Status</small><strong>${window.RipCityUI.text(getMemberCompletionStatusLabel(getMemberCompletionStatus(member)))}</strong></span>
-      <span><small>Sets complete</small><strong>${member.summary.completedSets}/${member.summary.totalSets}</strong></span>
+      <span><small>Progress</small><strong>${member.summary.completedSets}/${member.summary.totalSets}</strong></span>
       <div class="coach-result-disclosures">
         <button type="button" class="outline-btn small-inline-btn" data-expand-results>Expand all</button>
         <button type="button" class="outline-btn small-inline-btn" data-collapse-results>Collapse all</button>
       </div>
     </div>
     <div class="coach-workout-detail-list">
-      ${exercises.length ? exercises.map((exercise, index) => renderCoachExerciseResult(exercise, member.logs, { open: index === 0 })).join("") : '<p class="empty-state">No exercises in this workout.</p>'}
+      ${exercises.length ? window.RipCityWorkoutData.getWorkoutBlocks(reviewRow.workout).map((block, index) => block.completion_mode === 'checklist' ? `<details class="coach-exercise-result-card" open><summary><div class="coach-exercise-result-title"><h5>${window.RipCityUI.text(block.name)}</h5><p>Checklist · ${Number(block.checklist_rounds || 1)} rounds · No individual set tracking</p></div><span class="coach-exercise-result-progress">${member.logs.some(log => log.exercise_id === block.id && log.completed) ? 'Complete' : 'Not completed'}</span></summary><ul>${window.RipCityWorkoutData.getBlockExercises(block).map(exercise => `<li>${window.RipCityUI.text(exercise.name)} · ${Number(exercise.sets || 1)} × ${window.RipCityUI.text(exercise.reps || 'Complete')}${exercise.is_unilateral ? ' each side' : ''}</li>`).join('')}</ul></details>` : window.RipCityWorkoutData.getBlockExercises(block).map((exercise, exerciseIndex) => renderCoachExerciseResult(exercise, member.logs, {open:index===0 && exerciseIndex===0})).join('')).join("") : '<p class="empty-state">No exercises in this workout.</p>'}
     </div>
   `;
 

@@ -573,6 +573,9 @@ function openProgrammingWorkoutActions() {
   } else {
     reason.textContent = "Edit changes only this calendar occurrence. Unassign removes it from this date; Delete permanently removes the unused workout.";
   }
+  let preview = panel.querySelector('[data-calendar-prescription]');
+  if (!preview) { preview = document.createElement('div'); preview.dataset.calendarPrescription = ''; panel.append(preview); }
+  preview.innerHTML = renderCalendarWorkoutPrescription(row.workout);
   panel.classList.remove("hidden");
   panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -702,4 +705,9 @@ function initProgrammingCalendar() {
   });
   document.getElementById("unassign-programming-workout")?.addEventListener("click", () => removeProgrammingWorkout(false));
   document.getElementById("delete-programming-workout")?.addEventListener("click", () => removeProgrammingWorkout(true));
+}
+
+function renderCalendarWorkoutPrescription(workout) {
+  const text=window.RipCityUI.text;
+  return `<div class="calendar-workout-prescription"><p>${text(workout.description || '')}</p>${[...(workout.workout_blocks || [])].sort((a,b)=>a.block_order-b.block_order).map(block=>`<details open><summary>${text(block.name)}${block.completion_mode==='checklist'?` · Checklist · ${Number(block.checklist_rounds || 1)} rounds`:''}</summary><ul>${[...(block.workout_exercises || [])].sort((a,b)=>a.exercise_order-b.exercise_order).map(exercise=>`<li><strong>${text(exercise.name)}</strong><span>${Number(exercise.sets || 1)} × ${text(exercise.reps || 'Complete')}${exercise.is_unilateral?' each side':''}${exercise.tempo?` · Tempo ${text(exercise.tempo)}`:''}${exercise.rest_time?` · Rest ${text(exercise.rest_time)}`:''}</span>${exercise.coach_note?`<p>${text(exercise.coach_note)}</p>`:''}</li>`).join('')}</ul></details>`).join('')}</div>`;
 }

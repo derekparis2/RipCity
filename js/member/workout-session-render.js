@@ -50,6 +50,10 @@ function updateSetStats() {
   document.querySelector(".session-progress-bar")?.setAttribute("aria-valuenow", String(progressPercent));
 }
 
+function getWorkoutProgressUnit(workout = workoutAssignment?.workout) {
+  return window.RipCityWorkoutData.getWorkoutBlocks(workout).some(block => block.completion_mode === 'checklist') ? 'steps' : 'sets';
+}
+
 function renderWorkoutSession() {
   captureCurrentWorkoutDrafts();
   const container = document.getElementById("workout-session-container");
@@ -82,7 +86,7 @@ function renderWorkoutSession() {
     container.innerHTML = `<section class="session-finish-summary" aria-labelledby="session-finish-title">
       <p class="eyebrow">WORKOUT SUMMARY</p>
       <h2 id="session-finish-title" tabindex="-1">${remaining ? "Finished for now" : "Workout complete"}</h2>
-      <p>${complete} of ${steps.length} sets complete.</p>
+      <p>${complete} of ${steps.length} ${getWorkoutProgressUnit()} complete.</p>
       <p>${remaining ? `${remaining} set${remaining === 1 ? " is" : "s are"} still incomplete. Your entered results are saved, and you can return to finish later.` : "All your sets are saved. Nice work."}</p>
       <div class="session-finish-actions">
         <a class="primary-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a>
@@ -167,7 +171,7 @@ function renderWorkoutSession() {
       </nav>
 
       <div class="session-step-list">
-        ${renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}
+        ${activeStep.checklist ? renderChecklistBlock(activeBlock) : `<details class="session-block-brief" ${currentSessionStepIndex === steps.findIndex(step => step.block.id === activeBlock.id) ? 'open' : ''}><summary>View block · ${activeBlockExercises.length} exercises</summary>${renderBlockExerciseList(activeBlock)}</details>${renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}`}
       </div>
     </div>
   `;
@@ -205,6 +209,7 @@ function renderWorkoutSession() {
     });
   });
 
+  container.querySelector('[data-complete-checklist]')?.addEventListener('click', completeChecklistBlock);
   const blockNav = container.querySelector(".session-block-navigation");
   const activeTab = blockNav?.querySelector(".session-block-nav.active");
   if (blockNav && activeTab) {
@@ -257,11 +262,11 @@ function renderWorkoutOverview(workout, blocks, steps) {
         </div>
         <div class="session-overview-progress">
           <strong>${percent}%</strong>
-          <span>${complete} of ${total} sets complete</span>
+          <span>${complete} of ${total} ${getWorkoutProgressUnit(workout)} complete</span>
         </div>
       </div>
 
-      ${complete === total && !workoutSetDrafts.size ? `<div class="session-completion-summary" role="status"><h3>All ${total} sets complete</h3><p>Your results are saved. You can review or edit any set below.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a></div>` : ""}
+      ${complete === total && !workoutSetDrafts.size ? `<div class="session-completion-summary" role="status"><h3>All ${total} ${getWorkoutProgressUnit(workout)} complete</h3><p>Your results are saved. You can review or edit any set below.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a></div>` : ""}
       ${partialSets ? `<p class="session-draft-notice" role="status">${partialSets} set${partialSets === 1 ? " has" : "s have"} partial results saved.</p>` : ""}
       ${workoutSetDrafts.size ? `<p class="session-draft-notice" role="status">You have unsaved edits. Open the set to save them before leaving this page.</p>` : ""}
       <div class="session-overview-meta">
@@ -342,6 +347,10 @@ function getWorkoutSessionSteps(workout) {
     const exercises = window.RipCityWorkoutData.getBlockExercises(block);
 
     if (!exercises.length) return;
+    if (block.completion_mode === 'checklist') {
+      steps.push({block, exercise: {id:block.id, name:block.name, input_type:'completion'}, setNumber:1, roundNumber:1, checklist:true});
+      return;
+    }
 
     const maxSets = Math.max(
       ...exercises.map(exercise => Number(exercise.sets || 1))
@@ -764,4 +773,12 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
       Mark this set as completed when finished.
     </p>
   `;
+}
+
+function renderBlockExerciseList(block) {
+  return `<ol class="session-checklist-exercises">${window.RipCityWorkoutData.getBlockExercises(block).map(exercise => `<li><strong>${window.RipCityUI.text(exercise.name)}</strong><span>${window.RipCityUI.text(getExerciseTargetText(exercise))}${exercise.tempo ? ` · Tempo ${window.RipCityUI.text(exercise.tempo)}` : ''}${exercise.rest_time ? ` · Rest ${window.RipCityUI.text(exercise.rest_time)}` : ''}</span>${exercise.description ? `<p>${window.RipCityUI.text(exercise.description)}</p>` : ''}${exercise.coach_note ? `<p>${window.RipCityUI.text(exercise.coach_note)}</p>` : ''}</li>`).join('')}</ol>`;
+}
+function renderChecklistBlock(block) {
+  const complete = Boolean(findExistingLog(block.id, 1)?.completed);
+  return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Follow the full list at your own pace.</p>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? 'Completed — continue' : 'Complete block'}</button><p>No individual results required.</p></section>`;
 }

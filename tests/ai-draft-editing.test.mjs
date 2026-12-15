@@ -184,3 +184,13 @@ await manualAdd.node('ai-workout-use').events.click();
 assert.equal(manualAdd.saves[0].p_draft.workouts[0].blocks[0].exercises[1].new_exercise.input_type,'time');
 assert.equal(manualAdd.saves[0].p_draft.workouts[0].blocks[0].exercises[1].reps,'30 seconds');
 console.log('Typed library suggestions and automatic custom names preserve verified IDs, exclusive sources, tracking and approval-only writes');
+
+seed(); const checklistEditor=page();
+const flow=find(checklistEditor,'Member flow');flow.value='checklist';flow.events.change();
+assert.equal(find(checklistEditor,'Checklist rounds').closest('label').hidden,false);
+edit(checklistEditor,'Checklist rounds','2');
+let storedChecklist=JSON.parse(values.get(key));
+assert.equal(storedChecklist.result.draft.workouts[0].blocks[0].completion_mode,'checklist');
+assert.equal(storedChecklist.result.draft.workouts[0].blocks[0].checklist_rounds,2);
+const restoredChecklist=page();assert.equal(find(restoredChecklist,'Member flow').value,'checklist');assert.equal(find(restoredChecklist,'Checklist rounds').value,2);
+console.log('Checklist mode and whole-list rounds survive direct editing and draft restoration.');

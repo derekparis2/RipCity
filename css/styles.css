@@ -11686,3 +11686,51 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
   #coach-workout-detail .coach-set-result-row { grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 8px; padding: 9px; }
   #coach-workout-detail .coach-result-status { justify-self: end; font-size: 11px; }
 }
+
+/* Optional checklist blocks and compact schedule/history tools. */
+.block-completion-settings { display:grid; grid-template-columns:minmax(0,2fr) minmax(90px,1fr); gap:10px; padding:10px 0; }
+.block-completion-settings label { min-width:0; }
+.block-completion-settings small { grid-column:1/-1; color:var(--muted); }
+.workout-block-card.is-collapsed .block-completion-settings { display:none; }
+.block-completion-settings label:has(.block-checklist-rounds) { display:none; }
+.block-completion-settings:has(.block-completion-mode option[value="checklist"]:checked) label:has(.block-checklist-rounds) { display:grid; }
+.session-checklist-block, .session-block-brief { padding:18px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.session-block-brief { margin-bottom:12px; }
+.session-block-brief summary { cursor:pointer; font-weight:700; }
+.session-checklist-exercises { display:grid; gap:14px; padding-left:24px; }
+.session-checklist-exercises li > span { display:block; color:var(--muted); margin-top:4px; }
+.session-checklist-exercises li > p { margin:4px 0 0; font-size:13px; overflow-wrap:anywhere; }
+.session-checklist-block > button { min-height:48px; width:100%; margin:12px 0; }
+.assignment-availability { max-width:370px; width:100%; min-width:0; box-sizing:border-box; padding:12px; border:1px solid var(--border); border-radius:12px; margin:10px 0; }
+.availability-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.availability-heading > button { border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); min-height:40px; width:40px; cursor:pointer; }
+.assignment-availability p { font-size:12px; color:var(--muted); margin:8px 0; }
+.availability-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; }
+.availability-grid > button { display:grid; place-content:center; min-height:40px; min-width:0; width:100%; padding:3px; background:var(--surface); color:var(--text); border:1px solid transparent; border-radius:7px; cursor:pointer; font-size:13px; }
+.availability-grid > button small { font-size:9px; min-height:10px; line-height:1; }
+.availability-grid > button.is-occupied { border-color:var(--border); background:var(--surface-2); }
+.availability-grid > button.is-selected { outline:2px solid var(--facility-primary,#8ec5ff); outline-offset:-2px; }
+.calendar-workout-prescription { border-top:1px solid var(--border); padding-top:12px; margin-top:12px; }
+.calendar-workout-prescription details { margin:10px 0; padding:10px; border:1px solid var(--border); border-radius:10px; }
+.calendar-workout-prescription summary { font-weight:700; cursor:pointer; }
+.calendar-workout-prescription li { margin:10px 0; overflow-wrap:anywhere; }
+.calendar-workout-prescription li > span { display:block; color:var(--muted); font-size:13px; }
+.lifting-history-card { border:1px solid var(--border); border-radius:12px; margin:12px 0; padding:12px; }
+.lifting-history-card summary { cursor:pointer; }
+.lifting-history-card summary > span { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
+.lifting-history-card section { margin:12px 0; border-top:1px solid var(--border); padding-top:10px; }
+.lifting-history-card section p { margin:6px 0; font-size:14px; }
+.platform-habits-dialog { width:min(620px,calc(100% - 24px)); max-height:85dvh; padding:18px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--text); box-sizing:border-box; }
+.platform-habits-dialog::backdrop { background:#0009; }
+.platform-habit-form { display:grid; gap:10px; border-top:1px solid var(--border); padding:14px 0; }
+.platform-habit-form label { display:grid; gap:5px; }
+.platform-habit-form label:has([type=checkbox]) { display:flex; align-items:center; }
+@media(max-width:700px) {
+ .session-checklist-block,.session-block-brief { padding:12px; }
+ .training-view-switch { flex-wrap:wrap; }
+ .training-view-switch > button { flex:1 1 auto; min-width:0; }
+ .block-completion-settings { grid-template-columns:minmax(0,1fr); }
+ .block-completion-settings select,.block-completion-settings input { font-size:16px; }
+ .assignment-availability { max-width:100%; }
+ .platform-habits-dialog { padding:12px; }
+}

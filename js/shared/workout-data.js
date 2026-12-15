@@ -99,9 +99,9 @@
   }
 
   function getWorkoutTotalSets(workout) {
-    return getWorkoutExercises(workout).reduce((total, exercise) => {
-      return total + Number(exercise.sets || 1);
-    }, 0);
+    return getWorkoutBlocks(workout).reduce((total, block) => total + (block.completion_mode === 'checklist'
+      ? (getBlockExercises(block).length ? 1 : 0)
+      : getBlockExercises(block).reduce((sum, exercise) => sum + Number(exercise.sets || 1), 0)), 0);
   }
 
   function summarizeSetLogs(logs, workout) {
@@ -209,7 +209,7 @@
     for (let offset = 0; offset < ids.length; offset += 100) {
       const batch = ids.slice(offset, offset + 100);
       logs.push(...await loadAllRows(() => {
-        let query = db.from("exercise_set_logs").select("*")
+        let query = db.from("workout_activity_logs").select("*")
           .in("workout_assignment_id", batch).order("id", { ascending: true });
         if (memberProfileId) query = query.eq("member_profile_id", memberProfileId);
         return query;
