@@ -55,6 +55,8 @@ function getWorkoutProgressUnit(workout = workoutAssignment?.workout) {
 }
 
 function renderWorkoutSession() {
+  const preview = document.getElementById('session-block-preview');
+  if (preview?.open) preview.close();
   captureCurrentWorkoutDrafts();
   const container = document.getElementById("workout-session-container");
   const workout = workoutAssignment.workout;
@@ -171,7 +173,7 @@ function renderWorkoutSession() {
       </nav>
 
       <div class="session-step-list">
-        ${activeStep.checklist ? renderChecklistBlock(activeBlock) : `<details class="session-block-brief" ${currentSessionStepIndex === steps.findIndex(step => step.block.id === activeBlock.id) ? 'open' : ''}><summary>View block · ${activeBlockExercises.length} exercises</summary>${renderBlockExerciseList(activeBlock)}</details>${renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}`}
+        ${activeStep.checklist ? renderChecklistBlock(activeBlock) : `<button class="outline-btn session-block-preview-button" type="button" data-view-block aria-haspopup="dialog">View block · ${activeBlockExercises.length} exercises</button>${renderWorkoutStep(activeStep, currentSessionStepIndex, activeExerciseIndex, activeExerciseCount, activeBlockIndex)}`}
       </div>
     </div>
   `;
@@ -209,6 +211,7 @@ function renderWorkoutSession() {
     });
   });
 
+  container.querySelector('[data-view-block]')?.addEventListener('click', event => openWorkoutBlockPreview(activeBlock, event.currentTarget));
   container.querySelector('[data-complete-checklist]')?.addEventListener('click', completeChecklistBlock);
   const blockNav = container.querySelector(".session-block-navigation");
   const activeTab = blockNav?.querySelector(".session-block-nav.active");
@@ -780,11 +783,36 @@ function renderBlockExerciseList(block) {
 }
 function renderChecklistBlock(block) {
   const complete = Boolean(findExistingLog(block.id, 1)?.completed);
-  return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Follow the full list at your own pace.</p>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? 'Completed — continue' : 'Complete block'}</button><p>No individual results required.</p></section>`;
+  return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Follow the full list at your own pace.</p>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? 'Completed — continue' : 'Complete block'}</button></section>`;
 }
 
 function getBlockExerciseTargetText(block, exercise) {
   return block.completion_mode === 'checklist'
     ? `${exercise.reps || 'Complete'}${exercise.is_unilateral ? ' each side' : ''}`
     : getExerciseTargetText(exercise);
+}
+
+function openWorkoutBlockPreview(block, trigger) {
+  let dialog = document.getElementById('session-block-preview');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'session-block-preview';
+    dialog.className = 'session-block-preview-dialog';
+    dialog.setAttribute('aria-labelledby', 'session-block-preview-title');
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      document.body.classList.remove('has-session-block-preview');
+      if (dialog.previewTrigger?.isConnected) dialog.previewTrigger.focus({ preventScroll: true });
+    });
+  }
+  dialog.previewTrigger = trigger;
+  dialog.innerHTML = `<section class="session-block-preview-content"><div class="session-block-preview-heading"><div><p class="eyebrow">BLOCK OVERVIEW</p><h3 id="session-block-preview-title">${window.RipCityUI.text(block.name)}</h3></div><button class="outline-btn" type="button" data-close-block-preview aria-label="Close block preview" autofocus>Close ×</button></div>${renderBlockExerciseList(block)}</section>`;
+  dialog.querySelector('[data-close-block-preview]').addEventListener('click', () => dialog.close());
+  if (!dialog.open) dialog.showModal();
+  document.body.classList.add('has-session-block-preview');
 }

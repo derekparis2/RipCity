@@ -86,3 +86,27 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
 .message-dismiss-btn { flex:0 0 36px; display:inline-grid; place-items:center; width:36px; min-height:36px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; font-size:24px; cursor:pointer; }
 .message-dismiss-btn:focus-visible { outline:2px solid var(--facility-primary); outline-offset:2px; }
 @media(pointer:coarse) { .message-dismiss-btn { flex-basis:44px; width:44px; min-height:44px; } }
+
+/* Desktop workout content must remain reachable when a window becomes shorter. */
+@media (min-width: 701px) {
+  body.auth-body.workout-session-body.session-logging-mode {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body.auth-body.workout-session-body.session-logging-mode > main.app-shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .workout-session-body.session-logging-mode :is(.dashboard-grid, .workout-session-panel, .workout-session-container, .session-step-shell, .session-step-list, .session-step-card.active, .session-current-exercise, .session-exercise-card, .set-log-list, .set-log-row) {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+  }
+  .workout-session-body.session-logging-mode .session-step-shell { grid-template-rows: auto auto auto; }
+  .workout-session-body.session-logging-mode .session-step-card.active { grid-template-rows: auto auto; overflow: visible; }
+  .workout-session-body .session-checklist-block { min-width: 0; overflow-wrap: anywhere; }
+}

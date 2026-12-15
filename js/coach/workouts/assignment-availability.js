@@ -3,11 +3,35 @@ function getAssignmentAvailabilityRows(type, ids, workouts = recentWorkoutRows, 
   const selected = new Set(ids.filter(Boolean));
   const members = type === 'member' ? selected : new Set(memberships.filter(row => selected.has(row.group_id)).map(row => row.member_profile_id));
   const groups = new Set([...selected, ...memberships.filter(row => members.has(row.member_profile_id)).map(row => row.group_id)]);
-  return workouts.flatMap(workout => (workout.workout_assignments || []).filter(a => !a.calendar_removed_at && (
+  const rows = workouts.flatMap(workout => (workout.workout_assignments || []).filter(a => !a.calendar_removed_at && (
     type === 'facility' || a.target_type === 'facility' ||
     a.target_type === 'member' && members.has(a.target_member_profile_id) ||
     a.target_type === 'group' && groups.has(a.target_group_id)
-  )).map(assignment => ({assignment, title:workout.title, workoutId:workout.id}))).filter((row,index,all) => all.findIndex(other => other.assignment.assigned_date === row.assignment.assigned_date && other.workoutId === row.workoutId) === index);
+  )).map(assignment => ({assignment, title:workout.title, workoutId:workout.id})));
+  const unique = new Map();
+  for (const row of rows) {
+    const key = `${row.workoutId}:${row.assignment.assigned_date}`;
+    if (unique.has(key)) unique.get(key).sources.push(row.assignment);
+    else unique.set(key, {...row, sources:[row.assignment]});
+  }
+  return [...unique.values()];
+}
+
+function getAvailabilityGroupIndicators(ids, workouts = recentWorkoutRows, memberships = availableGroupMemberships, groups = availableGroups) {
+  const ordered = [...groups].sort((a,b) => a.id.localeCompare(b.id));
+  const palette = ['#72b8ff','#f3ae55','#b99af5','#58c5a5','#ee8eaa','#d0ca62','#68d0dc','#e5a479'];
+  return [...new Set(ids.filter(Boolean))].map(id => {
+    const index = ordered.findIndex(group => group.id === id);
+    // Palette placement depends on the full facility roster, not selection order.
+    const color = index >= 0 && index < palette.length ? palette[index]
+      : `hsl(${((index < 0 ? [...id].reduce((hash,char) => hash + char.charCodeAt(0), 0) : index) * 137.508) % 360} 65% 58%)`;
+    return {id, name:ordered[index]?.name || 'Selected group', color,
+      rows:getAssignmentAvailabilityRows('group',[id],workouts,memberships)};
+  });
+}
+function getAvailabilityTargetLabel(assignment) {
+  if (assignment.target_type === 'group') return availableGroups.find(group => group.id === assignment.target_group_id)?.name || 'Group';
+  return assignment.target_type === 'facility' ? 'Entire facility' : 'Individual member';
 }
 function renderAssignmentAvailability(host, {type, ids, dateInput, plannedDates = []}) {
   if (!host || !dateInput) return;
@@ -16,13 +40,22 @@ function renderAssignmentAvailability(host, {type, ids, dateInput, plannedDates 
   const [year,month] = value.split('-').map(Number), first = new Date(year,month-1,1);
   if (!Number.isFinite(first.getTime())) return;
   const rows = getAssignmentAvailabilityRows(type,ids);
+  const indicators = type === 'group' ? getAvailabilityGroupIndicators(ids) : [];
+  const dot = group => `<span class="availability-group-dot" style="--availability-group-color:${attr(group.color)}" aria-hidden="true"></span>`;
+  const legend = indicators.length ? `<div class="availability-group-legend" aria-label="Group calendar colors">${indicators.map(group => `<span>${dot(group)}${text(group.name)}</span>`).join('')}</div><p>Colored dots show existing workouts affecting each group, including shared-member schedules.</p>` : '';
+  const groupsForDate = key => indicators.filter(group => group.rows.some(row => row.assignment.assigned_date === key));
   const days = new Date(year,month,0).getDate(), offset = (first.getDay()+6)%7;
   host.className = 'assignment-availability';
-  host.innerHTML = `<div class="availability-heading"><button type="button" data-month-offset="-1" aria-label="Previous availability month">‹</button><strong>${text(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</strong><button type="button" data-month-offset="1" aria-label="Next availability month">›</button></div><p>${ids.filter(Boolean).length ? '● Existing workout · + Planned workout' : 'Choose a recipient to view their schedule.'}</p><div class="availability-grid">${['M','T','W','T','F','S','S'].map(day=>`<span aria-hidden="true">${day}</span>`).join('')}${'<span></span>'.repeat(offset)}${Array.from({length:days},(_,index)=>{
+  host.innerHTML = `<div class="availability-heading"><button type="button" data-month-offset="-1" aria-label="Previous availability month">‹</button><strong>${text(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</strong><button type="button" data-month-offset="1" aria-label="Next availability month">›</button></div><p>${ids.filter(Boolean).length || type === 'facility' ? `${indicators.length ? 'Colored dots' : '●'} = existing workout · + = planned workout` : 'Choose a recipient to view their schedule.'}</p>${legend}<div class="availability-grid">${['M','T','W','T','F','S','S'].map(day=>`<span aria-hidden="true">${day}</span>`).join('')}${'<span></span>'.repeat(offset)}${Array.from({length:days},(_,index)=>{
     const day=index+1, key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
     const occupied=rows.filter(row=>row.assignment.assigned_date===key), planned=plannedDates.includes(key);
-    return `<button type="button" data-availability-date="${attr(key)}" class="${occupied.length?'is-occupied':''} ${dateInput.value===key?'is-selected':''}" aria-label="${attr(key)}${occupied.length?' · '+occupied.length+' existing workouts':''}${planned?' · planned workout':''}" aria-pressed="${dateInput.value===key}">${day}<small>${occupied.length?'●':''}${planned?'+':''}</small></button>`;
-  }).join('')}</div><div class="availability-day-results">${rows.filter(row=>row.assignment.assigned_date===dateInput.value).map(row=>`<p>${text(row.title)}</p>`).join('') || '<p>No existing workouts on the selected date.</p>'}</div>`;
+    const affectedGroups = groupsForDate(key);
+    const groupLabel = affectedGroups.length ? ` · Groups: ${affectedGroups.map(group => group.name).join(', ')}` : '';
+    return `<button type="button" data-availability-date="${attr(key)}" class="${occupied.length?'is-occupied':''} ${dateInput.value===key?'is-selected':''}" aria-label="${attr(key)}${occupied.length?' · '+occupied.length+' existing workouts':''}${attr(groupLabel)}${planned?' · planned workout':''}" aria-pressed="${dateInput.value===key}">${day}<small class="availability-day-dots" aria-hidden="true">${affectedGroups.length ? affectedGroups.map(dot).join('') : occupied.length?'●':''}${planned?'<span>+</span>':''}</small></button>`;
+  }).join('')}</div><div class="availability-day-results">${rows.filter(row=>row.assignment.assigned_date===dateInput.value).map(row=>{
+    const affected = indicators.filter(group => group.rows.some(item => item.workoutId === row.workoutId && item.assignment.assigned_date === dateInput.value));
+    return `<div class="availability-workout-result"><p>${text(row.title)}</p><small>Assigned to: ${text([...new Set(row.sources.map(getAvailabilityTargetLabel))].join(', '))}</small>${affected.length ? `<div class="availability-group-legend">${affected.map(group => `<span>${dot(group)}${text(group.name)}</span>`).join('')}</div>` : ''}</div>`;
+  }).join('') || '<p>No existing workouts on the selected date.</p>'}</div>`;
   host.querySelectorAll('[data-month-offset]').forEach(button=>button.addEventListener('click',()=>{
     first.setMonth(first.getMonth()+Number(button.dataset.monthOffset));host.dataset.month=formatLocalDate(first);renderAssignmentAvailability(host,{type,ids,dateInput,plannedDates});
   }));
