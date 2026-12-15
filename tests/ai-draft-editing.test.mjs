@@ -194,3 +194,9 @@ assert.equal(storedChecklist.result.draft.workouts[0].blocks[0].completion_mode,
 assert.equal(storedChecklist.result.draft.workouts[0].blocks[0].checklist_rounds,2);
 const restoredChecklist=page();assert.equal(find(restoredChecklist,'Member flow').value,'checklist');assert.equal(find(restoredChecklist,'Checklist rounds').value,2);
 console.log('Checklist mode and whole-list rounds survive direct editing and draft restoration.');
+assert.equal(find(restoredChecklist,'Sets').closest('label').hidden,true,'checklists hide per-exercise sets');
+assert.equal(find(restoredChecklist,'Sets').value,1,'whole-list rounds never multiply exercise sets');
+assert.equal(JSON.parse(values.get(key)).result.draft.workouts[0].blocks[0].exercises[0].sets,1);
+const trackedFlow=find(restoredChecklist,'Member flow');trackedFlow.value='tracked';trackedFlow.events.change();
+assert.equal(find(restoredChecklist,'Sets').closest('label').hidden,false,'tracked blocks retain set controls');
+console.log('Checklist previews hide set controls and save one exercise entry per round.');

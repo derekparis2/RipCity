@@ -10,7 +10,7 @@
     async function load() {
       if (cached) return cached;
       if (!pending) pending = (async () => {
-        const response = await fetch('/docs/AI_COACH_PROMPT_GUIDE.md?v=prompt-format-checklist-2');
+        const response = await fetch('/docs/AI_COACH_PROMPT_GUIDE.md?v=prompt-format-checklist-3');
         if (!response.ok) throw new Error('Format unavailable');
         const template = (await response.text()).match(/```text\s*\n([\s\S]*?)\n```/)?.[1]?.trim();
         if (!template || template.length > 20000) throw new Error('Invalid format');

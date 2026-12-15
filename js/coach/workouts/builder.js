@@ -87,7 +87,8 @@ function getExerciseSummary(card, index) {
   const reps = card.querySelector(".exercise-reps")?.value || "";
   const inputType = card.querySelector(".exercise-input-type")?.value || "weight_reps";
   const isUnilateral = card.querySelector(".exercise-unilateral")?.checked || false;
-  const target = getSetTargetHint(reps, sets);
+  const checklist = card.closest('[data-block-card]')?.querySelector('.block-completion-mode')?.value === 'checklist';
+  const target = checklist ? (reps.trim() || 'Add target') : getSetTargetHint(reps, sets);
 
   return {
     label: getExerciseRowLabel(index),
@@ -163,8 +164,13 @@ function updateExerciseTargetField(card) {
   const label = card.querySelector("[data-exercise-target-label]");
   const repsInput = card.querySelector(".exercise-reps");
 
-  if (label) label.textContent = getExerciseTargetLabel(inputType);
-  if (repsInput) repsInput.placeholder = getExerciseTargetPlaceholder(inputType);
+  const checklist = card.closest('[data-block-card]')?.querySelector('.block-completion-mode')?.value === 'checklist';
+  if (label) label.textContent = checklist ? 'Target per round' : getExerciseTargetLabel(inputType);
+  if (repsInput) repsInput.placeholder = checklist ? '8 reps, 30 sec, or 20 yards' : getExerciseTargetPlaceholder(inputType);
+  for (const selector of ['.exercise-sets', '.exercise-input-type']) {
+    const input = card.querySelector(selector);
+    if (input) input.disabled = checklist;
+  }
 }
 
 function setOpenBlock(activeBlock) {
@@ -271,7 +277,12 @@ function attachBlockEvents(blockCard) {
   attachBuilderDragEvents(blockCard, "block");
   const mode = blockCard.querySelector('.block-completion-mode');
   const rounds = blockCard.querySelector('.block-checklist-rounds');
-  const syncMode = () => { rounds.disabled = mode.value !== 'checklist'; updateBlockSummary(blockCard); };
+  const syncMode = () => {
+    rounds.disabled = mode.value !== 'checklist';
+    blockCard.classList.toggle('is-checklist', mode.value === 'checklist');
+    blockCard.querySelectorAll('[data-exercise-card]').forEach(card => { updateExerciseTargetField(card); updateExerciseSummary(card); });
+    updateBlockSummary(blockCard);
+  };
   mode.addEventListener('change', syncMode);
   rounds.addEventListener('input', () => updateBlockSummary(blockCard));
   syncMode();
@@ -608,6 +619,7 @@ function refreshBlockAndExerciseNumbers() {
         blockSelect.disabled = blockCards.length < 2;
       }
 
+      updateExerciseTargetField(exerciseCard);
       updateExerciseSummary(exerciseCard);
     });
 
@@ -892,7 +904,7 @@ function getBlockFormData() {
         equipment: card.dataset?.aiExerciseName === exerciseName ? card.dataset.aiEquipment || null : null,
         category: card.dataset?.aiExerciseName === exerciseName ? card.dataset.aiCategory || null : null,
         description: card.querySelector(".exercise-description").value.trim() || null,
-        sets: card.querySelector(".exercise-sets").value
+        sets: blockCard.querySelector('.block-completion-mode')?.value === 'checklist' ? 1 : card.querySelector(".exercise-sets").value
           ? Number(card.querySelector(".exercise-sets").value)
           : null,
         reps: card.querySelector(".exercise-reps").value.trim() || null,

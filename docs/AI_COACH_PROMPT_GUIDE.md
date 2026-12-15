@@ -29,7 +29,7 @@ RULES FOR EVERY WORKOUT
 - Set each block’s member flow explicitly: Track exercises for individual results,
   or Checklist to show the full list and complete it together without set logging.
 - For Checklist blocks, specify rounds for the whole list and prescribe each exercise
-  per round (usually one set). Do not multiply both exercise sets and rounds.
+  per round with exactly one set. Rounds alone repeat the list.
 - Put prescribed tempo in the Tempo field and per-side targets in Each Side.
 - Keep tempo explanations, substitutions, and tracking details in concise coach notes.
 

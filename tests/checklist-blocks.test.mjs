@@ -45,3 +45,5 @@ context.loadExistingSetLogs=async()=>[{exercise_id:'prep',set_number:1,completed
 await context.completeChecklistBlock();assert.equal(advances,0);assert.equal(busy,false);assert.match(feedback,/offline/);
 fail=false;await context.completeChecklistBlock();assert.equal(advances,1);assert.equal(busy,false);
 console.log('Checklist completion failures preserve the current step and successful retries advance once.');
+assert.equal(validateDraft({...raw,blocks:[{...raw.blocks[0],exercises:[{...raw.blocks[0].exercises[0],sets:3}]}]},[template]).workout_blocks[0].workout_exercises[0].sets,1,'rounds alone repeat a checklist');
+assert.equal(context.getBlockExerciseTargetText(prep,{sets:3,reps:'8',is_unilateral:true}),'8 each side');

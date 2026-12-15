@@ -11734,3 +11734,21 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
 
 .platform-habits-section { margin-top: 18px; }
 .platform-habits-section > summary { font-weight: 700; cursor: pointer; padding: 8px 0; }
+
+#workout-form .workout-block-card.is-checklist :is(.exercise-sets-field, .exercise-tracking-field, [data-exercise-summary-input]) { display: none; }
+#workout-form .workout-block-card.is-checklist .exercise-quick-row { grid-template-columns: auto auto minmax(0, 1.5fr) minmax(0, 1fr); }
+@media (max-width: 700px) {
+  #workout-form .workout-block-card.is-checklist .exercise-quick-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-areas: 'badge name' 'target target' 'actions actions';
+  }
+}
+
+.coach-workout-review-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.coach-workout-review-summary::-webkit-details-marker { display: none; }
+.coach-workout-review-summary h3, .coach-workout-review-summary p { margin: 0; }
+.coach-workout-review-toggle { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.coach-workout-review-toggle::before { content: 'Open +'; }
+.coach-workout-review-panel[open] > .coach-workout-review-summary { margin-bottom: 18px; }
+.coach-workout-review-panel[open] .coach-workout-review-toggle::before { content: 'Close −'; }
+.coach-workout-review-summary:focus-visible { outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: 5px; border-radius: 8px; }

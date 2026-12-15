@@ -306,7 +306,7 @@ function renderWorkoutOverview(workout, blocks, steps) {
                 ${exercises.map((exercise, exerciseIndex) => `
                   <li class="${exerciseIndex >= previewLimit ? "session-overview-exercise-extra" : ""}">
                     <span>${window.RipCityUI.text(exercise.name)}</span>
-                    <strong>${window.RipCityUI.text(getExerciseTargetText(exercise))}</strong>
+                    <strong>${window.RipCityUI.text(getBlockExerciseTargetText(block, exercise))}</strong>
                   </li>
                 `).join("")}
               </ol>
@@ -776,9 +776,15 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
 }
 
 function renderBlockExerciseList(block) {
-  return `<ol class="session-checklist-exercises">${window.RipCityWorkoutData.getBlockExercises(block).map(exercise => `<li><strong>${window.RipCityUI.text(exercise.name)}</strong><span>${window.RipCityUI.text(getExerciseTargetText(exercise))}${exercise.tempo ? ` · Tempo ${window.RipCityUI.text(exercise.tempo)}` : ''}${exercise.rest_time ? ` · Rest ${window.RipCityUI.text(exercise.rest_time)}` : ''}</span>${exercise.description ? `<p>${window.RipCityUI.text(exercise.description)}</p>` : ''}${exercise.coach_note ? `<p>${window.RipCityUI.text(exercise.coach_note)}</p>` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="session-checklist-exercises">${window.RipCityWorkoutData.getBlockExercises(block).map(exercise => `<li><strong>${window.RipCityUI.text(exercise.name)}</strong><span>${window.RipCityUI.text(getBlockExerciseTargetText(block, exercise))}${exercise.tempo ? ` · Tempo ${window.RipCityUI.text(exercise.tempo)}` : ''}${exercise.rest_time ? ` · Rest ${window.RipCityUI.text(exercise.rest_time)}` : ''}</span>${exercise.description ? `<p>${window.RipCityUI.text(exercise.description)}</p>` : ''}${exercise.coach_note ? `<p>${window.RipCityUI.text(exercise.coach_note)}</p>` : ''}</li>`).join('')}</ol>`;
 }
 function renderChecklistBlock(block) {
   const complete = Boolean(findExistingLog(block.id, 1)?.completed);
   return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Follow the full list at your own pace.</p>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? 'Completed — continue' : 'Complete block'}</button><p>No individual results required.</p></section>`;
+}
+
+function getBlockExerciseTargetText(block, exercise) {
+  return block.completion_mode === 'checklist'
+    ? `${exercise.reps || 'Complete'}${exercise.is_unilateral ? ' each side' : ''}`
+    : getExerciseTargetText(exercise);
 }
