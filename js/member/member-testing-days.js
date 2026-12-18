@@ -11,6 +11,7 @@ const memberTestingComparisonPageSize = 6;
 let memberTestingComparisonLimit = memberTestingComparisonPageSize;
 
 const memberTrainingViewCopy = {
+  'workout-history': {pageTitle:'Workout History',eyebrow:'YOUR TRAINING',title:'See your previous weights and results.',description:'Search your saved workouts and exercise results.'},
   schedule: {
     pageTitle: "Training Calendar",
     eyebrow: "YOUR SCHEDULE",
@@ -28,7 +29,7 @@ const memberTrainingViewCopy = {
 function setMemberTrainingView(view) {
   const testingEnabled = window.RipCityAccess?.isModuleEnabled(window.RipCityFacility, "testing_days") !== false;
   const viewSwitch = document.querySelector(".training-view-switch");
-  if (viewSwitch) viewSwitch.hidden = !window.RipCityFacility || !testingEnabled;
+  if (viewSwitch) viewSwitch.hidden = !window.RipCityFacility || (!testingEnabled && window.RipCityAccess?.isModuleEnabled(window.RipCityFacility, 'workouts') === false);
   const nextView = memberTrainingViewCopy[view] && (view !== "performance" || testingEnabled) ? view : "schedule";
   activeMemberTrainingView = nextView;
   document.querySelectorAll("[data-training-view-panel]").forEach(panel => {

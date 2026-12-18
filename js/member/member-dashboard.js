@@ -37,6 +37,7 @@ const MEMBER_WORKOUT_ASSIGNMENT_SELECT = `
   target_facility_id,
   target_group_id,
   target_member_profile_id,
+  workout_assignment_exclusions(member_profile_id),
   workout:workouts (
     id,
     facility_id,
@@ -48,6 +49,8 @@ const MEMBER_WORKOUT_ASSIGNMENT_SELECT = `
     workout_blocks (
       id,
       name,
+          completion_mode,
+          checklist_rounds,
       block_order,
       workout_exercises (
         id,
@@ -1383,7 +1386,8 @@ async function loadWorkoutHistory() {
       return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
         facilityId,
         memberProfileId: currentMemberProfile.id,
-        groupIds: currentMemberGroupIds
+        groupIds: currentMemberGroupIds,
+        includeExcluded: true
       });
     });
 
@@ -1394,14 +1398,16 @@ async function loadWorkoutHistory() {
       .sort((a, b) => b.assigned_date.localeCompare(a.assigned_date));
 
     const logs = await window.RipCityWorkoutData.loadSetLogsForAssignments(
-      assignments.map(assignment => assignment.id),
+      attributedAssignments.map(assignment => assignment.id),
       currentMemberProfile.id
     );
-    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at);
+    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id));
     workoutCalendarLogs = logs;
+    liftingHistoryAssignments = attributedAssignments.sort((a,b)=>b.assigned_date.localeCompare(a.assigned_date));
+    renderMemberLiftingHistory();
     const removedHistory = document.getElementById("removed-program-history");
     if (removedHistory) {
-      const removed = assignments.filter(assignment => assignment.calendar_removed_at && logs.some(log => log.workout_assignment_id === assignment.id));
+      const removed = assignments.filter(assignment => (assignment.calendar_removed_at || window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id)) && logs.some(log => log.workout_assignment_id === assignment.id));
       removedHistory.innerHTML = removed.length ? removed.map(renderWorkoutCalendarRow).join("") : '<p>No removed program workouts with saved results.</p>';
     }
 
@@ -1411,7 +1417,7 @@ async function loadWorkoutHistory() {
 
     const todayList = document.getElementById("dashboard-today-workouts");
     if (todayList) {
-      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && assignment.assigned_date === today);
+      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id) && assignment.assigned_date === today);
       todayList.innerHTML = todaysAssignments.length
         ? todaysAssignments.map(renderWorkoutCalendarRow).join("")
         : '<p>No workouts assigned for today.</p>';
@@ -1423,6 +1429,8 @@ async function loadWorkoutHistory() {
     console.error(error);
     showWorkoutHistoryMessage(error.message || "Could not load assigned workouts.", true);
     if (calendar) calendar.innerHTML = `<div class="empty-state">Could not load assigned workouts.</div>`;
+    const liftingHistory = document.getElementById('member-lifting-history');
+    if(liftingHistory) liftingHistory.textContent = 'Could not load saved results. Reload to try again.';
     const todayList = document.getElementById("dashboard-today-workouts");
     if (todayList) todayList.textContent = "Could not load today’s workouts. Reload the page to try again.";
     if (list) list.innerHTML = `<div class="empty-state">Could not load schedule details.</div>`;
@@ -1571,7 +1579,8 @@ function renderWorkoutCalendarRow(assignment) {
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Resume Workout" : "Open Workout";
+  const isRemoved = assignment.calendar_removed_at || window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile?.id);
+  const actionLabel = isRemoved ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Resume Workout" : "Open Workout";
 
   return `
     <article class="workout-history-card compact-workout-row ${summary.isComplete ? "is-finished" : ""}">
@@ -1580,7 +1589,7 @@ function renderWorkoutCalendarRow(assignment) {
           <p class="eyebrow">${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(assignment.assigned_date))}</p>
           <h4>${window.RipCityUI.text(workout?.title, "Untitled Workout")}</h4>
           ${summary.isComplete ? `<span class="workout-finished-badge"><span aria-hidden="true">✓</span> Finished</span>` : ""}
-          <p>${window.RipCityUI.text(assignment.calendar_removed_at ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
+          <p>${window.RipCityUI.text(isRemoved ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
           <small>Assigned by ${window.RipCityUI.text(window.RipCityWorkoutData.getAssignmentAssignerName(assignment))}</small>
         </div>
 
@@ -1764,4 +1773,28 @@ document.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("member-history-next-week")
     ?.addEventListener("click", () => changeMemberHistoryWeek("next"));
+});
+
+let liftingHistoryAssignments = [];
+let liftingHistoryLimit = 10;
+function renderMemberLiftingHistory() {
+  const host=document.getElementById('member-lifting-history'); if(!host)return;
+  const text=window.RipCityUI.text, attr=window.RipCityUI.attr;
+  const query=(document.getElementById('member-lifting-history-search')?.value || '').trim().toLowerCase();
+  const rows=liftingHistoryAssignments.flatMap(assignment=>{
+    const logs=workoutCalendarLogs.filter(log=>log.workout_assignment_id===assignment.id);
+    if(!logs.length)return [];
+    const blocks=window.RipCityWorkoutData.getWorkoutBlocks(assignment.workout);
+    const exercises=window.RipCityWorkoutData.getWorkoutExercises(assignment.workout).filter(exercise=>logs.some(log=>log.exercise_id===exercise.id));
+    const checklist=blocks.filter(block=>block.completion_mode==='checklist' && logs.some(log=>log.exercise_id===block.id));
+    if(query && ![assignment.workout.title,assignment.assigned_date,...exercises.map(e=>e.name),...checklist.map(b=>b.name)].join(' ').toLowerCase().includes(query))return [];
+    return [{assignment,logs,exercises:query && ![assignment.workout.title,assignment.assigned_date].join(' ').toLowerCase().includes(query)?exercises.filter(e=>e.name.toLowerCase().includes(query)):exercises,checklist}];
+  });
+  host.innerHTML=rows.slice(0,liftingHistoryLimit).map(({assignment,logs,exercises,checklist})=>`<details class="lifting-history-card"><summary><strong>${text(assignment.workout.title)}</strong><span>${text(formatWorkoutHistoryDate(assignment.assigned_date))}</span></summary>${exercises.map(exercise=>`<section><h4>${text(exercise.name)}</h4>${logs.filter(log=>log.exercise_id===exercise.id).sort((a,b)=>a.set_number-b.set_number).map(log=>`<p>Set ${Number(log.set_number)} · ${text([log.weight!=null?log.weight+' lb':'',log.reps_completed!=null?log.reps_completed+' reps':'',log.band_color,log.time_value,log.distance_value].filter(Boolean).join(' · ') || (log.completed?'Completed':'No result'))}${!log.completed?' · Partial':''}</p>`).join('')}</section>`).join('')}${checklist.map(block=>`<p>✓ ${text(block.name)} · Checklist complete</p>`).join('')}<a class="outline-link" href="${attr(window.RipCityAccess.getFacilityPageUrl('workout-session.html?assignment='+encodeURIComponent(assignment.id)))}">Review workout</a></details>`).join('') || '<p>No saved results match. Your logged workouts will appear here.</p>';
+  const more=document.getElementById('member-lifting-history-more'); if(more)more.hidden=rows.length<=liftingHistoryLimit;
+}
+function formatWorkoutHistoryDate(value) { const [y,m,d]=value.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(); }
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('member-lifting-history-search')?.addEventListener('input',()=>{liftingHistoryLimit=10;renderMemberLiftingHistory();});
+  document.getElementById('member-lifting-history-more')?.addEventListener('click',()=>{liftingHistoryLimit+=10;renderMemberLiftingHistory();});
 });

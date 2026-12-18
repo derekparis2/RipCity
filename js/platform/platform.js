@@ -229,6 +229,19 @@
       </form>
     `;
 
+    if (mode === "edit") {
+      container.insertAdjacentHTML("beforeend", `<details class="platform-config-section platform-habits-section" data-facility-habits><summary>Habits</summary><p>Habit changes save separately from the facility settings above.</p><div data-facility-habit-editor></div></details>`);
+      const section = container.querySelector('[data-facility-habits]');
+      const editor = section.querySelector('[data-facility-habit-editor]');
+      section.addEventListener('toggle', async () => {
+        if (!section.open || section.dataset.loaded || section.dataset.loading) return;
+        section.dataset.loading = 'true';
+        try {
+          if (await editFacilityHabits(config.id, editor)) section.dataset.loaded = 'true';
+        } finally { delete section.dataset.loading; }
+      });
+    }
+
     const form = container.querySelector("form");
     form.facilityModuleSettings = structuredClone(config.modules);
     form.facilityProgramKeys = Object.keys(config.programs);
@@ -495,6 +508,33 @@
     if (error) throw error;
     facilities = data || [];
     renderFacilities();
+  }
+
+  async function editFacilityHabits(facilityId, editor) {
+    editor.textContent = "Loading habits…";
+    try {
+      const {data, error} = await db.rpc('get_platform_facility_habits', {p_facility_id:facilityId});
+      if(error)throw error;
+      if (!editor.isConnected) return false;
+      editor.innerHTML=`<p>Edit names and descriptions, add habits, or deactivate them. Saved completion history is retained. Each new habit earns one point per day. Active habits determine daily and weekly score totals; streaks still require four habits per day.</p><div data-habit-forms>${[...(data || []), {id:null,name:'',description:'',active:true}].map(habit=>`<form class="platform-habit-form" data-habit-id="${escapeHtml(habit.id || '')}"><h4>${habit.id?'Edit habit':'Add habit'}</h4><label>Name<input name="habit_name" required maxlength="120" value="${escapeHtml(habit.name)}" /></label><label>Description<textarea name="habit_description" maxlength="1000">${escapeHtml(habit.description)}</textarea></label><label><input name="habit_active" type="checkbox" ${habit.active?'checked':''} /> Active</label><button class="primary-btn" type="submit">${habit.id?'Save habit':'Add habit'}</button><p data-habit-feedback role="status"></p></form>`).join('')}</div>`;
+      editor.querySelectorAll('form').forEach(form=>form.addEventListener('submit',async event=>{
+        event.preventDefault();const button=form.querySelector('button'), feedback=form.querySelector('[data-habit-feedback]');button.disabled=true;
+        try {
+          const {error}=await db.rpc('save_platform_facility_habit',{p_facility_id:facilityId,p_habit_id:form.dataset.habitId || null,p_name:form.elements.habit_name.value,p_description:form.elements.habit_description.value,p_active:form.elements.habit_active.checked});
+          if(error)throw error;
+          // Refresh only this catalog after an explicit save, never other facilities.
+          if (await editFacilityHabits(facilityId, editor)) showMessage('Habit saved. Members see the changes when they reload.');
+        }catch(error){feedback.textContent=error.message || 'Could not save habit.';button.disabled=false;}
+      }));
+      return true;
+    } catch(error) {
+      if (!editor.isConnected) return false;
+      const section = editor.closest('[data-facility-habits]');
+      if (section) delete section.dataset.loaded;
+      editor.textContent = (error.message || 'Could not load habits.') + ' Close and reopen Habits to try again.';
+      showMessage(error.message || 'Could not load habits.',true);
+      return false;
+    }
   }
 
   async function editFacility(facilityId) {

@@ -8,7 +8,7 @@ const steps=[1,2].map(setNumber=>({block,exercise,setNumber}));
 const context=vm.createContext({
   existingSetLogs:[],workoutSetDrafts:new Map(),workoutAssignment:{workout,assigned_date:'2026-11-28'},
   window:{RipCityUI:{text:v=>v??'',attr:v=>v??''},RipCityAccess:{getFacilityPageUrl:v=>v},RipCityWorkoutData:{
-    getWorkoutTotalSets:()=>2,getBlockExercises:b=>b.workout_exercises,getAssignmentAssignerName:()=> 'Coach'
+    getWorkoutBlocks:w=>w.workout_blocks,getWorkoutTotalSets:()=>2,getBlockExercises:b=>b.workout_exercises,getAssignmentAssignerName:()=> 'Coach'
   }},
   formatWorkoutAssignmentDate:v=>v,getExerciseTargetText:()=> '8 reps',
   findExistingLog(exerciseId,setNumber){return context.existingSetLogs.find(log=>log.exercise_id===exerciseId && log.set_number===setNumber);}

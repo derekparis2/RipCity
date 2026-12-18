@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const classes=new Set();
+const element={classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);}},setAttribute(){}};
+const calls=[];
+const context=vm.createContext({document:{getElementById:()=>element},window:{AppFeedback:{show(...args){calls.push(args);}}}});
+vm.runInContext(fs.readFileSync('js/coach/workouts/core.js','utf8'),context);
+context.showWorkoutMessage('Creating workout…');assert.equal(classes.has('workout-success-message'),false);
+context.showWorkoutMessage('Workout created and assigned.',false,{success:true});assert.equal(classes.has('workout-success-message'),true);assert.equal(calls.at(-1)[3].autoClose,true);
+context.showWorkoutMessage('Assignment failed.',true);assert.equal(classes.has('workout-success-message'),false);assert.equal(calls.at(-1)[2],true);assert.equal(calls.at(-1)[3].autoClose,false);
+context.showWorkoutMessage('Checking again…');assert.equal(classes.has('workout-success-message'),false);
+context.showWorkoutMessage('',false,{success:true});assert.equal(classes.has('workout-success-message'),false);
+console.log('Green workout confirmation appears only for explicit success and resets for errors, progress and empty messages.');

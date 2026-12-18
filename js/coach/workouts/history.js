@@ -26,6 +26,8 @@ function buildRecentWorkoutSelect(includeOptionalExerciseColumns = true) {
     workout_blocks (
       id,
       name,
+          completion_mode,
+          checklist_rounds,
       block_order,
       workout_exercises (
           id,
@@ -54,7 +56,8 @@ function buildRecentWorkoutSelect(includeOptionalExerciseColumns = true) {
       target_type,
       target_facility_id,
       target_group_id,
-      target_member_profile_id
+      target_member_profile_id,
+      workout_assignment_exclusions(member_profile_id)
     )
   `;
 }
@@ -103,6 +106,7 @@ async function loadRecentWorkouts() {
   }
 
   recentWorkoutRows = data || [];
+  if (typeof refreshAssignmentAvailability === "function") refreshAssignmentAvailability();
   renderRecentWorkoutAssignerOptions();
   renderRecentWorkouts();
   if (typeof renderProgrammingCalendar === "function") renderProgrammingCalendar();
@@ -387,6 +391,7 @@ function renderRecentWorkouts() {
     `;
   }).join("");
 
+  if (typeof refreshAssignmentAvailability === "function") refreshAssignmentAvailability();
   list.querySelectorAll("[data-reuse-target-type]").forEach(select => {
     select.addEventListener("change", () => updateRecentAssignmentControls(select.dataset.reuseTargetType));
     updateRecentAssignmentControls(select.dataset.reuseTargetType);

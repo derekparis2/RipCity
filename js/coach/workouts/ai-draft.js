@@ -191,6 +191,17 @@
         const blockDetails = add('details', '', editor); blockDetails.className = 'ai-draft-block-heading';
         const blockSummary = add('summary', block.name, blockDetails);
         field(blockDetails, 'Block name', block, raw?.blocks?.[blockIndex], 'name', { required: true, max: 80, onChange: value => { blockSummary.textContent = value; } });
+        block.checklist_rounds ??= 1;
+        const flowLabel = add('label', '', blockDetails); flowLabel.className = 'ai-draft-field';
+        add('span', 'Member flow', flowLabel);
+        const flow = add('select', '', flowLabel);
+        for (const [value, label] of [['tracked','Track exercises'],['checklist','Checklist — complete together']]) { const option = add('option', label, flow); option.value = value; }
+        flow.value = block.completion_mode || 'tracked';
+        const rounds = field(blockDetails, 'Checklist rounds', block, raw?.blocks?.[blockIndex], 'checklist_rounds', { numeric: true, min: 1, upper: 20 });
+        const modeRefreshers = [];
+        const syncRounds = () => { if (rounds) rounds.closest('label').hidden = flow.value !== 'checklist'; modeRefreshers.forEach(refresh => refresh()); };
+        syncRounds();
+        flow.addEventListener('change', () => { block.completion_mode = flow.value; raw.blocks[blockIndex].completion_mode = flow.value; syncRounds(); refreshers.forEach(refresh => refresh()); result.locally_edited = true; checkpoint(); });
         for (const [exerciseIndex, exercise] of block.workout_exercises.entries()) {
           const row = add('details', '', editor); row.className = 'ai-draft-exercise';
           row.dataset.exerciseIndex = String(exerciseIndex); row.dataset.blockIndex = String(blockIndex); row.dataset.workoutIndex = String(index);
@@ -198,7 +209,7 @@
           const heading = add('span', '', rowSummary); heading.className = 'ai-draft-exercise-heading';
           const note = add('span', '', rowSummary); note.className = 'ai-draft-exercise-note';
           refreshers.push(() => {
-            heading.textContent = `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''} — ${exercise.sets} × ${exercise.reps}${exercise.is_unilateral ? ' each side' : ''}${exercise.tempo ? ` · Tempo ${exercise.tempo}` : ''}${exercise.rest_time ? ` · Rest ${exercise.rest_time}` : ''}`;
+            heading.textContent = `${exercise.name}${exercise.new_exercise ? ' [New exercise]' : ''} — ${block.completion_mode === 'checklist' ? '' : `${exercise.sets} × `}${exercise.reps}${exercise.is_unilateral ? ' each side' : ''}${exercise.tempo ? ` · Tempo ${exercise.tempo}` : ''}${exercise.rest_time ? ` · Rest ${exercise.rest_time}` : ''}`;
             note.textContent = exercise.coach_note || ''; note.hidden = !exercise.coach_note;
           });
           const controls = add('div', '', row); controls.className = 'ai-draft-exercise-controls';
@@ -220,7 +231,7 @@
               if (inputChanged) { exercise.reps = ''; source.reps = ''; if (targetInput) targetInput.value = ''; }
               if (noteInput) noteInput.value = '';
               if (sideToggle) sideToggle.checked = exercise.is_unilateral;
-              if (typeLabel) typeLabel.hidden = !proposed;
+              if (typeLabel) typeLabel.hidden = !proposed || block.completion_mode === 'checklist';
               if (typePicker) typePicker.value = type;
               result.locally_edited = true; refreshers.forEach(refresh => refresh()); checkpoint();
               message(proposed ? 'New exercise kept in the draft. Review its tracking type and target; it will be created only on approval.' : 'Library exercise selected. Review its target and notes.');
@@ -240,7 +251,7 @@
           } else add('h5', exercise.name, controls);
           const prescription = add('div', '', controls); prescription.className = 'ai-draft-prescription';
           const rawExercise = raw?.blocks?.[blockIndex]?.exercises?.[exerciseIndex];
-          field(prescription, 'Sets', exercise, rawExercise, 'sets', { numeric: true, required: true });
+          const setsInput = field(prescription, 'Sets', exercise, rawExercise, 'sets', { numeric: true, required: true });
           targetInput = field(prescription, 'Reps / duration / distance', exercise, rawExercise, 'reps', { required: true });
           field(prescription, 'Tempo', exercise, rawExercise, 'tempo', { max: 80 });
           field(prescription, 'Rest', exercise, rawExercise, 'rest_time', { max: 80 });
@@ -254,6 +265,18 @@
               result.locally_edited = true; refreshers.forEach(refresh => refresh()); checkpoint(); message('Each-side setting updated in this draft.');
             });
           }
+          let wasChecklist = false;
+          let trackedSets = exercise.sets;
+          const syncExerciseMode = () => {
+            const checklist = block.completion_mode === 'checklist';
+            if (checklist && !wasChecklist) { trackedSets = exercise.sets; exercise.sets = 1; }
+            if (!checklist && wasChecklist) exercise.sets = trackedSets;
+            if (rawExercise) rawExercise.sets = exercise.sets;
+            if (setsInput) { setsInput.value = exercise.sets; if (checklist) setsInput.setCustomValidity(''); setsInput.disabled = checklist; setsInput.closest('label').hidden = checklist; }
+            if (typeLabel) typeLabel.hidden = checklist || !exercise.new_exercise;
+            wasChecklist = checklist;
+          };
+          modeRefreshers.push(syncExerciseMode); syncExerciseMode();
           noteInput = field(controls, 'Coach notes', exercise, rawExercise, 'coach_note', { multiline: true, max: 500 });
           const done = add('button', 'Done', controls); done.type = 'button'; done.className = 'outline-btn small-inline-btn';
           done.addEventListener('click', () => { exerciseSearchCommits.forEach(commit => commit()); if (validPreview()) row.open = false; });

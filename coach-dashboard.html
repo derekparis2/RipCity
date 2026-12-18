@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=attention-habits-1&amp;date-filter=phone-fit-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;layout=outlined-tabs-5&amp;feedback=visible-errors-1&amp;polish=member-readiness-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;goals=inline-checkin-2" />
+  <link rel="stylesheet" href="css/styles.css?v=attention-habits-1&amp;member-results=cards-1&amp;date-filter=phone-fit-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;layout=outlined-tabs-5&amp;feedback=visible-errors-1&amp;polish=member-readiness-1&amp;support=expiry-calendar-1&amp;sam-review=1&amp;goals=inline-checkin-2&amp;release=remaining-fixes-1&amp;checklist=compact-2&amp;completion=collapsed-1" />
   <link rel="stylesheet" href="css/facility-styles.css?v=facility-styles-12&amp;workflow=performance-2&amp;support=expiry-calendar-1&amp;schedule=edit-1" />
   <link rel="stylesheet" href="css/app-layout.css?v=consistent-spacing-4" />
   <script src="js/shared/feedback.js?v=visible-errors-1"></script>
@@ -210,14 +210,16 @@
     </section>
 
     <section class="dashboard-grid h2k-dashboard-grid coach-workout-review-section" data-dashboard-role="coach" data-dashboard-section="workouts" data-facility-module="workouts">
-      <article class="panel coach-workout-review-panel">
-        <div class="panel-heading">
+      <details class="panel coach-workout-review-panel">
+        <summary class="coach-workout-review-summary">
           <div>
             <p class="eyebrow">WORKOUT REVIEW</p>
             <h3>Workout Completion</h3>
           </div>
-
-          <button class="outline-btn" id="refresh-workout-review-btn">Refresh</button>
+          <span class="coach-workout-review-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="panel-heading">
+          <button class="outline-btn" id="refresh-workout-review-btn" type="button">Refresh</button>
         </div>
 
         <p id="coach-workout-review-message" class="auth-message"></p>
@@ -261,7 +263,7 @@
         </div>
 
         <div id="coach-workout-detail" class="coach-workout-detail hidden"></div>
-      </article>
+      </details>
     </section>
   </main>
 
@@ -271,9 +273,9 @@
   <script src="js/coach/coach-nav.js?v=program-creator-1&amp;navigation=facility-context-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;shell=staff-profile-1&amp;errors=visible-feedback-1"></script>
   <script src="js/shared/ai-jobs.js?v=inbox-controls-4"></script>
   <script src="js/shared/access-control.js?v=auth-reliability-3&amp;review=platform-stats-3&amp;navigation=facility-context-3&amp;shell=staff-profile-1&amp;errors=visible-feedback-1&amp;support=expiry-calendar-1"></script>
-  <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=2"></script>
+  <script src="js/shared/workout-data.js?v=workout-attribution-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=2&amp;release=remaining-fixes-1&amp;member-unassign=1"></script>
   <script src="js/shared/attention-rules.js?v=coach-attention-1&amp;errors=visible-feedback-1"></script>
-  <script src="js/coach/coach-dashboard.js?v=attention-habits-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=3"></script>
+  <script src="js/coach/coach-dashboard.js?v=attention-habits-1&amp;member-results=cards-1&amp;review=platform-stats-3&amp;workflow=performance-2&amp;nav=full-tabs-1&amp;errors=visible-feedback-1&amp;audit=workout-history-1&amp;schedule=edit-1&amp;review-filters=3&amp;release=remaining-fixes-1&amp;checklist=compact-2&amp;member-unassign=1"></script>
   <script src="js/coach/coach-announcements.js?v=announcement-attribution-1&amp;review=platform-stats-3&amp;errors=visible-feedback-1"></script>
 </body>
 </html>
