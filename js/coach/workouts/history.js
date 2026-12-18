@@ -56,7 +56,8 @@ function buildRecentWorkoutSelect(includeOptionalExerciseColumns = true) {
       target_type,
       target_facility_id,
       target_group_id,
-      target_member_profile_id
+      target_member_profile_id,
+      workout_assignment_exclusions(member_profile_id)
     )
   `;
 }

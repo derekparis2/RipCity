@@ -67,7 +67,7 @@ assert.match(calendar, /row\.isDirect/, "inherited assignments are visible but e
 assert.match(calendar, /row\.workout\.created_by === workoutCoachAccess\?\.profile\?\.id/, "ordinary coaches can select only workouts they created");
 assert.match(calendar, /canManage\s*\?\s*"is-direct"\s*:\s*"is-read-only"/, "another coach's direct assignments use a visible read-only state");
 assert.match(calendar, /unassignSelected\.classList\.toggle\("hidden", selectedCount === 0\)/, "bulk unassignment stays hidden without manageable selections");
-assert.match(calendar, /const canUnassign = canManage && Boolean\(state\?\.can_unassign\)/, "another coach's workout never exposes the single unassign action");
+assert.match(calendar, /const canUnassign = canManage && \(isProgrammingMemberScope\(\) \|\| \(Boolean\(state\?\.can_unassign\)/, "another coach's workout never exposes the single unassign action");
 assert.match(calendar, /db\.rpc\("copy_workout_programming_assignments"/, "calendar copying uses a transactional database function");
 assert.match(calendar, /plannedKeys = new Map/, "calendar copy detects duplicate destinations before saving");
 assert.match(calendar, /db\.rpc\("remove_workout_programming_assignment"/, "calendar mistakes can be removed through a protected database function");

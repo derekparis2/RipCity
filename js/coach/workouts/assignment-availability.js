@@ -7,7 +7,12 @@ function getAssignmentAvailabilityRows(type, ids, workouts = recentWorkoutRows, 
     type === 'facility' || a.target_type === 'facility' ||
     a.target_type === 'member' && members.has(a.target_member_profile_id) ||
     a.target_type === 'group' && groups.has(a.target_group_id)
-  )).map(assignment => ({assignment, title:workout.title, workoutId:workout.id})));
+  )).filter(a => type !== 'member' || [...members].some(id => {
+    if ((a.workout_assignment_exclusions || []).some(e => e.member_profile_id === id)) return false;
+    return a.target_type === 'facility'
+      || a.target_type === 'member' && a.target_member_profile_id === id
+      || a.target_type === 'group' && memberships.some(m => m.member_profile_id === id && m.group_id === a.target_group_id);
+  })).map(assignment => ({assignment, title:workout.title, workoutId:workout.id})));
   const unique = new Map();
   for (const row of rows) {
     const key = `${row.workoutId}:${row.assignment.assigned_date}`;

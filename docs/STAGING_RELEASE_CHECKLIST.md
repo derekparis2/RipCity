@@ -1,3 +1,15 @@
+## Member-specific workout unassignment — December 18, 2026
+
+- New combined migration: `supabase/migrations/20261218120000_member_workout_exclusions.sql` (after the existing checklist migrations). Apply on staging before deploying the updated reads; production has not been changed by Codex.
+- Workout Calendar → Member: select one or more workouts, including group/program sessions, then Unassign Selected; the individual action says “Unassign from this member.” Confirm names/dates before removing.
+- Verify the selected member no longer sees those sessions in Today, their calendar, availability hints or coach completion totals; refresh/reopen to confirm persistence.
+- Verify another member still sees and can complete the same group session; the program template, launch and group calendar stay intact.
+- Try unassigning a session with this member’s saved set/checklist activity: the first request must list the title/date/reason; cancelling the force confirmation must preserve the schedule. Confirming force must remove the session for that member only, preserve saved history as read-only, and exclude it from completion totals. Activity by another member must not prevent an unstarted member from being excused.
+- Leave a member session open before unassigning it; submitting a set or completing its checklist afterward must fail with the refresh-schedule message.
+- Check mixed selections: if any selected session is started or unavailable, the entire request fails without partially removing other sessions. The error lists every blocked workout with title, date and reason, says nothing was removed, and asks the coach to deselect those sessions. Only saved-activity blockers offer an explicit force confirmation; permissions, missing assignments and recipient errors cannot be overridden.
+- Existing direct group-copy and group-unassign protections remain. Member-inherited selections are for removal; copying still requires direct assignments.
+- Validation: all 66 Node test files pass; local PostgreSQL fixture executes the migration and checks permission/facility boundaries, private exception reads, group/program preservation, idempotency, batch rollback and stale set/checklist writes. Deployed UI testing remains pending.
+
 # Staging Preview And Release Checklist
 
 Use this runbook for every V2 pull request and staging deployment. It keeps

@@ -37,6 +37,7 @@ const MEMBER_WORKOUT_ASSIGNMENT_SELECT = `
   target_facility_id,
   target_group_id,
   target_member_profile_id,
+  workout_assignment_exclusions(member_profile_id),
   workout:workouts (
     id,
     facility_id,
@@ -1385,7 +1386,8 @@ async function loadWorkoutHistory() {
       return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
         facilityId,
         memberProfileId: currentMemberProfile.id,
-        groupIds: currentMemberGroupIds
+        groupIds: currentMemberGroupIds,
+        includeExcluded: true
       });
     });
 
@@ -1399,13 +1401,13 @@ async function loadWorkoutHistory() {
       attributedAssignments.map(assignment => assignment.id),
       currentMemberProfile.id
     );
-    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at);
+    workoutCalendarAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id));
     workoutCalendarLogs = logs;
     liftingHistoryAssignments = attributedAssignments.sort((a,b)=>b.assigned_date.localeCompare(a.assigned_date));
     renderMemberLiftingHistory();
     const removedHistory = document.getElementById("removed-program-history");
     if (removedHistory) {
-      const removed = assignments.filter(assignment => assignment.calendar_removed_at && logs.some(log => log.workout_assignment_id === assignment.id));
+      const removed = assignments.filter(assignment => (assignment.calendar_removed_at || window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id)) && logs.some(log => log.workout_assignment_id === assignment.id));
       removedHistory.innerHTML = removed.length ? removed.map(renderWorkoutCalendarRow).join("") : '<p>No removed program workouts with saved results.</p>';
     }
 
@@ -1415,7 +1417,7 @@ async function loadWorkoutHistory() {
 
     const todayList = document.getElementById("dashboard-today-workouts");
     if (todayList) {
-      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && assignment.assigned_date === today);
+      const todaysAssignments = assignments.filter(assignment => !assignment.calendar_removed_at && !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile.id) && assignment.assigned_date === today);
       todayList.innerHTML = todaysAssignments.length
         ? todaysAssignments.map(renderWorkoutCalendarRow).join("")
         : '<p>No workouts assigned for today.</p>';
@@ -1577,7 +1579,8 @@ function renderWorkoutCalendarRow(assignment) {
   const isFuture = assignment.assigned_date > today;
   const isToday = assignment.assigned_date === today;
   const status = getWorkoutCalendarStatus(summary, isFuture, isToday);
-  const actionLabel = assignment.calendar_removed_at ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Resume Workout" : "Open Workout";
+  const isRemoved = assignment.calendar_removed_at || window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, currentMemberProfile?.id);
+  const actionLabel = isRemoved ? "Review Workout" : summary.isComplete ? "Review Workout" : (summary.completedSets > 0 || summary.hasActivity) ? "Resume Workout" : "Open Workout";
 
   return `
     <article class="workout-history-card compact-workout-row ${summary.isComplete ? "is-finished" : ""}">
@@ -1586,7 +1589,7 @@ function renderWorkoutCalendarRow(assignment) {
           <p class="eyebrow">${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(assignment.assigned_date))}</p>
           <h4>${window.RipCityUI.text(workout?.title, "Untitled Workout")}</h4>
           ${summary.isComplete ? `<span class="workout-finished-badge"><span aria-hidden="true">✓</span> Finished</span>` : ""}
-          <p>${window.RipCityUI.text(assignment.calendar_removed_at ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
+          <p>${window.RipCityUI.text(isRemoved ? "Removed from calendar · Saved history" : status)} · ${summary.completedSets}/${summary.totalSets} sets</p>
           <small>Assigned by ${window.RipCityUI.text(window.RipCityWorkoutData.getAssignmentAssignerName(assignment))}</small>
         </div>
 

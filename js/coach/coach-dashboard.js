@@ -35,6 +35,7 @@ const COACH_WORKOUT_ASSIGNMENT_SELECT = `
   target_facility_id,
   target_group_id,
   target_member_profile_id,
+  workout_assignment_exclusions(member_profile_id),
   workout:workouts (
     id,
     facility_id,
@@ -535,6 +536,7 @@ async function loadCoachMemberTrainingHistoryLogs(member, weeks) {
   const assignments = window.RipCityWorkoutData
     .dedupeAssignmentsByWorkoutDate((data || []).filter(assignment => {
       if (assignment.workout?.facility_id !== facilityId) return false;
+      if (window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, member.memberProfileId)) return false;
       if (assignment.target_type === "facility") return assignment.target_facility_id === facilityId;
       if (assignment.target_type === "member") return assignment.target_member_profile_id === member.memberProfileId;
       if (assignment.target_type === "group") return groupIds.includes(assignment.target_group_id);
@@ -756,6 +758,7 @@ function getMemberCompletionStatusLabel(status) {
 }
 
 function getAssignedMembersForWorkout(assignment, members, groupMemberships, facilityId) {
+  members = members.filter(member => !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, member.memberProfileId));
   if (assignment.target_type === "facility" && assignment.target_facility_id === facilityId) {
     return members;
   }

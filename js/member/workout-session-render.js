@@ -68,6 +68,13 @@ function renderWorkoutSession() {
     finishButton.disabled = !steps.length;
     finishButton.hidden = workoutSessionView === "summary";
   }
+  if (window.RipCityWorkoutData.isAssignmentExcludedForMember(workoutAssignment, workoutMemberProfile.id)) {
+    if (finishButton) { finishButton.hidden = true; finishButton.disabled = true; }
+    document.body.classList.remove("session-logging-mode");
+    document.body.classList.add("session-overview-mode");
+    container.innerHTML = renderUnassignedWorkoutHistory(workout, existingSetLogs);
+    return;
+  }
   if (!steps.length) {
     container.innerHTML = `<div class="empty-state"><h3>This workout isn’t ready yet.</h3><p>Your coach needs to add exercises before you can log it.</p><a class="outline-link" href="${window.RipCityUI.attr(window.RipCityAccess.getFacilityPageUrl("member-training.html"))}">Back to Training Calendar</a></div>`;
     return;
@@ -821,4 +828,20 @@ function renderWorkoutBlockTab(block, index, firstStepIndex, progress, active) {
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
   </div>`;
+}
+
+// Removed sessions remain reviewable without editable result controls.
+function renderUnassignedWorkoutHistory(workout, logs) {
+  const text = window.RipCityUI.text, attr = window.RipCityUI.attr;
+  const exercises = window.RipCityWorkoutData.getWorkoutExercises(workout);
+  const blocks = window.RipCityWorkoutData.getWorkoutBlocks(workout);
+  return `<section class="session-overview"><h2>${text(workout.title)}</h2>
+    <p>This workout was unassigned. Saved results are read-only and this session no longer counts toward workout completion.</p>
+    ${logs.map(log => {
+      const exercise = exercises.find(item => item.id === log.exercise_id);
+      const block = blocks.find(item => item.id === log.exercise_id);
+      const values = [log.weight != null ? log.weight + ' lb' : '', log.reps_completed != null ? log.reps_completed + ' reps' : '', log.band_color, log.time_value, log.distance_value].filter(Boolean).join(' · ');
+      return `<section><h3>${text(exercise?.name || block?.name || 'Saved result')}</h3><p>${block ? 'Checklist complete' : `Set ${Number(log.set_number)} · ${text(values || (log.completed ? 'Completed' : 'Partial'))}`}</p>${log.difficulty_rating != null ? `<p>Difficulty: ${text(log.difficulty_rating)}</p>` : ''}${log.athlete_note ? `<p>${text(log.athlete_note)}</p>` : ''}</section>`;
+    }).join('') || '<p>No saved results.</p>'}
+    <a class="outline-link" href="${attr(window.RipCityAccess.getFacilityPageUrl('member-history.html'))}">Back to Workout History</a></section>`;
 }

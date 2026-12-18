@@ -144,6 +144,7 @@ function getProgrammingAssignments() {
   recentWorkoutRows.forEach(workout => {
     (workout.workout_assignments || []).forEach(assignment => {
       if (assignment.calendar_removed_at) return;
+      if (type === "member" && window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, scopeId)) return;
       let sourceLabel = "";
       let isDirect = false;
       if (assignment.target_type === "facility") {
@@ -160,7 +161,7 @@ function getProgrammingAssignments() {
         return;
       }
 
-      rows.push({ workout, assignment, sourceLabel, isDirect });
+      rows.push({ workout, assignment, sourceLabel, isDirect, relatedAssignmentIds: [assignment.id] });
     });
   });
 
@@ -168,7 +169,12 @@ function getProgrammingAssignments() {
   rows.forEach(row => {
     const key = `${row.workout.id}:${row.assignment.assigned_date}`;
     const existing = uniqueRows.get(key);
-    if (!existing || (!existing.isDirect && row.isDirect)) uniqueRows.set(key, row);
+    if (!existing) uniqueRows.set(key, row);
+    else {
+      const preferred = !existing.isDirect && row.isDirect ? row : existing;
+      preferred.relatedAssignmentIds = [...new Set([...existing.relatedAssignmentIds, ...row.relatedAssignmentIds])];
+      uniqueRows.set(key, preferred);
+    }
   });
   return [...uniqueRows.values()];
 }
@@ -190,6 +196,39 @@ function canManageProgrammingWorkout(row) {
 
 function getCopyableAssignments(assignments = getProgrammingAssignments()) {
   return assignments.filter(row => row.isDirect && canManageProgrammingWorkout(row));
+}
+
+function isProgrammingMemberScope() {
+  return document.getElementById("programming-scope-type")?.value === "member";
+}
+
+function getSelectableProgrammingAssignments(assignments = getProgrammingAssignments()) {
+  return isProgrammingMemberScope()
+    ? assignments.filter(canManageProgrammingWorkout)
+    : getCopyableAssignments(assignments);
+}
+
+async function unassignProgrammingMemberRows(rows) {
+  const memberId = document.getElementById("programming-scope-id")?.value;
+  if (!memberId || !rows.length) return;
+  if (!window.confirm(`Unassign ${rows.length} workout${rows.length === 1 ? "" : "s"} from this member only? Other group members and the program remain unchanged. Started workouts will require an additional confirmation.`)) return;
+  const args = {
+    p_member_id: memberId,
+    p_assignment_ids: [...new Set(rows.flatMap(row => row.relatedAssignmentIds || [row.assignment.id]))],
+    p_force_started: false
+  };
+  let { error } = await db.rpc("unassign_member_workout_occurrences", args);
+  if (error?.hint === "force_unassign_started") {
+    if (!window.confirm(`${error.message}\n\nForce unassign these started workouts? Their saved results will remain available as read-only history. These sessions will no longer count toward this member’s workout completion. Nothing changes for other members.`)) return;
+    ({ error } = await db.rpc("unassign_member_workout_occurrences", { ...args, p_force_started: true }));
+  }
+  if (error) throw error;
+  selectedProgrammingAssignmentIds.clear();
+  closeProgrammingWorkoutActions();
+  programmingActionStateKey = "";
+  await loadRecentWorkouts();
+  renderProgrammingCalendar();
+  showWorkoutMessage("Workouts unassigned from this member’s calendar. The group schedule is unchanged.");
 }
 
 function updateProgrammingSelectionActions() {
@@ -262,7 +301,7 @@ function renderProgrammingCalendar() {
   void refreshProgrammingActionStates(assignments);
   const visibleAssignments = getVisibleMonthAssignments(assignments);
   const copyableMonthAssignments = getCopyableAssignments(visibleAssignments);
-  const validAssignmentIds = new Set(getCopyableAssignments(assignments).map(row => row.assignment.id));
+  const validAssignmentIds = new Set(getSelectableProgrammingAssignments(assignments).map(row => row.assignment.id));
   selectedProgrammingAssignmentIds = new Set([...selectedProgrammingAssignmentIds].filter(id => validAssignmentIds.has(id)));
   description.textContent = `${scopeName} · ${visibleAssignments.length} workout${visibleAssignments.length === 1 ? "" : "s"} this month`;
   copyMonth.disabled = copyableMonthAssignments.length === 0;
@@ -293,7 +332,7 @@ function renderProgrammingCalendar() {
                 : "is-read-only";
             return `
             <article class="programming-calendar-workout ${ownershipClass} ${selectedProgrammingAssignmentIds.has(row.assignment.id) ? "is-selected" : ""}">
-              ${row.isDirect && canManage ? `
+              ${(row.isDirect || isProgrammingMemberScope()) && canManage ? `
                 <label class="programming-calendar-select" title="Select this workout to copy">
                   <input
                     type="checkbox"
@@ -493,7 +532,7 @@ async function copyProgrammingAssignments() {
   try {
     const firstDestinationStart = programmingCopyDestinations[0]?.destination_start || sourceValue;
     const { data, error } = await db.rpc("copy_workout_programming_assignments", {
-      check_assignment_ids: [...selectedProgrammingAssignmentIds],
+      check_assignment_ids: getCopyableAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id)).map(row => row.assignment.id),
       check_source_start: sourceValue,
       check_destinations: programmingCopyDestinations.map(({ target_type, target_id, destination_start }) => ({ target_type, target_id, destination_start }))
     });
@@ -554,14 +593,17 @@ function openProgrammingWorkoutActions() {
 
   const canManage = canManageProgrammingWorkout(row);
   const canEdit = canManage && Boolean(state?.can_edit);
-  const canUnassign = canManage && Boolean(state?.can_unassign) && row.isDirect;
+  const canUnassign = canManage && (isProgrammingMemberScope() || (Boolean(state?.can_unassign) && row.isDirect));
   const canDelete = canManage && Boolean(state?.can_delete_workout) && row.isDirect;
   editButton.classList.toggle("hidden", !canEdit);
   unassignButton.classList.toggle("hidden", !canUnassign);
+  unassignButton.textContent = isProgrammingMemberScope() ? "Unassign from this member" : "Unassign";
   deleteButton.classList.toggle("hidden", !canDelete);
 
   if (!canManage) {
     reason.textContent = "This workout was created by another coach and is read-only. A facility admin can manage it.";
+  } else if (isProgrammingMemberScope()) {
+    reason.textContent = "Unassign removes this session for this member only, including sessions inherited from a group program. Their saved activity is protected.";
   } else if (state?.is_program_linked) {
     reason.textContent = "This occurrence belongs to a program. Edit or remove it through the program so every linked assignment stays consistent.";
   } else if (!row.isDirect) {
@@ -586,6 +628,11 @@ function closeProgrammingWorkoutActions() {
 }
 
 async function removeProgrammingWorkout(deleteWorkout) {
+  if (!deleteWorkout && isProgrammingMemberScope() && activeProgrammingWorkoutRow && canManageProgrammingWorkout(activeProgrammingWorkoutRow)) {
+    try { await unassignProgrammingMemberRows([activeProgrammingWorkoutRow]); }
+    catch (error) { showWorkoutMessage(error.message || "Could not unassign this member’s workout.", true); }
+    return;
+  }
   if (!activeProgrammingWorkoutRow?.isDirect) return;
   const state = programmingActionStates.get(activeProgrammingWorkoutRow.assignment.id);
   if (deleteWorkout && !state?.can_delete_workout) {
@@ -614,9 +661,17 @@ async function removeProgrammingWorkout(deleteWorkout) {
 }
 
 async function unassignSelectedProgrammingWorkouts() {
-  const selectedRows = getCopyableAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id));
+  const selectedRows = getSelectableProgrammingAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id));
   if (!selectedRows.length) return showWorkoutMessage("Select one or more directly assigned workouts first.", true);
 
+  if (isProgrammingMemberScope()) {
+    const button = document.getElementById("unassign-programming-selected");
+    button.disabled = true;
+    try { await unassignProgrammingMemberRows(selectedRows); }
+    catch (error) { showWorkoutMessage(error.message || "Could not unassign the selected member workouts.", true); }
+    finally { button.disabled = false; }
+    return;
+  }
   const removableRows = selectedRows.filter(row => programmingActionStates.get(row.assignment.id)?.can_unassign);
   const blockedCount = selectedRows.length - removableRows.length;
   if (blockedCount) {

@@ -432,6 +432,8 @@ function getAssignmentTargetLabel(assignment) {
 // ----------------------------
 
 function workoutAssignmentTargetsOverlap(left, right, memberships) {
+  if (left.target_type === "member" && (right.workout_assignment_exclusions || []).some(e => e.member_profile_id === left.target_member_profile_id)) return false;
+  if (right.target_type === "member" && (left.workout_assignment_exclusions || []).some(e => e.member_profile_id === right.target_member_profile_id)) return false;
   if (left.target_type === "facility" || right.target_type === "facility") return true;
   if (left.target_type === right.target_type) {
     if (left.target_type === "member") return left.target_member_profile_id === right.target_member_profile_id;
@@ -451,7 +453,7 @@ async function confirmWorkoutAssignmentConflicts(proposed) {
   // Read the current calendar rather than the possibly stale library cache.
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await db.from("workout_assignments")
-      .select("id,assigned_date,target_type,target_group_id,target_member_profile_id,target_facility_id,workout:workouts!inner(facility_id,title)")
+      .select("id,assigned_date,target_type,target_group_id,target_member_profile_id,target_facility_id,workout_assignment_exclusions(member_profile_id),workout:workouts!inner(facility_id,title)")
       .eq("workout.facility_id", workoutCoachAccess.membership.facility_id)
       .is("calendar_removed_at", null).in("assigned_date", dates).order("id").range(offset, offset + 499);
     if (error) throw error;

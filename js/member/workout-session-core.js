@@ -211,6 +211,7 @@ async function loadWorkoutAssignment(assignmentId) {
       target_type,
       target_group_id,
       target_member_profile_id,
+      workout_assignment_exclusions(member_profile_id),
       target_facility_id,
       workout:workouts (
         id,
@@ -260,7 +261,8 @@ async function userCanAccessAssignment(assignment) {
   return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
     facilityId: workoutSessionAccess.membership.facility_id,
     memberProfileId: workoutMemberProfile.id,
-    groupIds
+    groupIds,
+    includeExcluded: true
   });
 }
 

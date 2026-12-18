@@ -138,8 +138,13 @@
     return assignment?.workout?.facility_id === facilityId;
   }
 
-  function isAssignmentVisibleToMember(assignment, { facilityId, memberProfileId, groupIds = [] }) {
+  function isAssignmentExcludedForMember(assignment, memberProfileId) {
+    return (assignment?.workout_assignment_exclusions || []).some(row => row.member_profile_id === memberProfileId);
+  }
+
+  function isAssignmentVisibleToMember(assignment, { facilityId, memberProfileId, groupIds = [], includeExcluded = false }) {
     if (!isAssignmentInFacility(assignment, facilityId)) return false;
+    if (!includeExcluded && isAssignmentExcludedForMember(assignment, memberProfileId)) return false;
 
     if (assignment.target_type === "facility") {
       return assignment.target_facility_id === facilityId;
@@ -160,7 +165,7 @@
     const byWorkoutDate = new Map();
 
     assignments.forEach(assignment => {
-      const key = assignment.calendar_removed_at ? `history:${assignment.id}` : `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
+      const key = assignment.calendar_removed_at || assignment.workout_assignment_exclusions?.length ? `history:${assignment.id}` : `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
       const current = byWorkoutDate.get(key);
 
       if (!current) {
@@ -258,6 +263,7 @@
     getWorkoutExercises,
     getWorkoutTotalSets,
     isAssignmentVisibleToMember,
+    isAssignmentExcludedForMember,
     loadAllRows,
     loadAssignmentAttributions,
     loadMemberGroupIds,

@@ -38,7 +38,7 @@ const programs=fs.readFileSync(root+'supabase/migrations/20261108170000_add_work
 for(const name of ['workout_programs','workout_program_items','workout_program_launches','workout_program_launch_workouts']) {
  const start=programs.indexOf('create table if not exists public.'+name+' (');const end=programs.indexOf('\n);',start)+3;await db.exec(programs.slice(start,end));
 }
-await db.exec('alter table workout_program_launch_workouts add column assignment_id uuid references workout_assignments(id)');
+await db.exec('alter table workout_program_launch_workouts add column assignment_id uuid references workout_assignments(id), add column assigned_date date');
 // Compile the actual latest lifecycle functions before upgrading their activity reads.
 const definitions=new Map();
 for(const filename of fs.readdirSync(root+'supabase/migrations').filter(name=>name.endsWith('.sql') && name<'20261214').sort()) {
@@ -107,4 +107,62 @@ assert.equal((await db.query(`select completion_mode,checklist_rounds from worko
 await db.exec(`select app_private.refresh_program_workout('${clone}','${w1}')`);
 assert.equal((await db.query(`select completion_mode from workout_blocks where workout_id='${clone}'`)).rows[0].completion_mode,'checklist');
 console.log('Migrations executed: completion/idempotency, zero synthetic set results, two-facility denied access, owner-only habit controls and clone/refresh preservation passed.');
+// Member-only unassignment must never delete a shared program assignment.
+await db.exec(fs.readFileSync(root+'supabase/migrations/20261218120000_member_workout_exclusions.sql','utf8'));
+await db.exec('reset role');
+const member3=uuid(33), user3=uuid(16), groupAssignment=uuid(63), program=uuid(81), item=uuid(82), launch=uuid(83);
+await db.exec(`insert into profiles(id,email,full_name) values('${user3}','third@example.test','Third member');
+insert into facility_members(id,facility_id,profile_id,role,status) values('${uuid(23)}','${f1}','${user3}','athlete','approved');
+insert into member_profiles(id,facility_member_id,member_type) values('${member3}','${uuid(23)}','athlete');
+insert into groups(id,facility_id,name,member_type) values('${group}','${f1}','Shared group','athlete');
+insert into group_members(group_id,member_profile_id) values('${group}','${member1}'),('${group}','${member3}');
+insert into workout_assignments(id,workout_id,target_type,target_group_id,assigned_date) values('${groupAssignment}','${w1}','group','${group}','2026-12-21');
+insert into workout_programs(id,facility_id,name,created_by) values('${program}','${f1}','Shared program','${uuid(14)}');
+insert into workout_program_items(id,program_id,source_workout_id,week_number,day_of_week,item_order) values('${item}','${program}','${w1}',1,1,1);
+insert into workout_program_launches(id,program_id,facility_id,target_type,target_group_id,start_date,assigned_by) values('${launch}','${program}','${f1}','group','${group}','2026-12-21','${uuid(14)}');
+insert into workout_program_launch_workouts(launch_id,program_item_id,workout_id,assigned_date,assignment_id) values('${launch}','${item}','${w1}','2026-12-21','${groupAssignment}');`);
+await as(user1);await deny(`select unassign_member_workout_occurrences('${member1}',array['${groupAssignment}']::uuid[])`);
+await as(uuid(15));await deny(`select unassign_member_workout_occurrences('${member1}',array['${groupAssignment}']::uuid[])`);
+await as(uuid(14));
+await deny(`select unassign_member_workout_occurrences('${member1}',array['${a1}']::uuid[])`); // started checklist preserved
+await deny(`select unassign_member_workout_occurrences('${member2}',array['${groupAssignment}']::uuid[])`);
+await deny(`select unassign_member_workout_occurrences('${member1}',array['${groupAssignment}','${uuid(999)}']::uuid[])`);
+assert.equal((await db.query('select * from workout_assignment_exclusions')).rows.length,0,'failed batch rolls back all exceptions');
+// Every started session must be named in one response; safe sessions stay assigned.
+await db.exec('reset role');
+await db.exec(`insert into workout_assignments(id,workout_id,target_type,target_member_profile_id,assigned_date) values('${uuid(64)}','${w1}','member','${member1}','2026-12-22');`);
+await as(user1);await db.exec(`select complete_workout_checklist('${uuid(64)}','${member1}','${b1}')`);
+await as(uuid(14));
+await assert.rejects(db.exec(`select unassign_member_workout_occurrences('${member1}',array['${a1}','${uuid(64)}','${groupAssignment}']::uuid[])`),error => {
+ assert.match(error.message,/Nothing was removed/);
+ assert.match(error.message,/Checklist workout — Dec 14, 2026/);
+ assert.match(error.message,/Checklist workout — Dec 22, 2026/);
+ assert.equal((error.message.match(/this member has saved activity/g)||[]).length,2);
+ assert.match(error.message,/Deselect the blocked workouts/);
+ return true;
+});
+assert.equal((await db.query('select * from workout_assignment_exclusions')).rows.length,0,'multi-blocker report does not remove safe sessions');
+await assert.rejects(db.exec(`select unassign_member_workout_occurrences('${member1}',array['${a1}']::uuid[])`),error=>error.hint==='force_unassign_started');
+await as(user1);await deny(`select unassign_member_workout_occurrences('${member1}',array['${a1}']::uuid[],true)`);
+await as(uuid(15));await deny(`select unassign_member_workout_occurrences('${member1}',array['${a1}']::uuid[],true)`);
+await as(uuid(14));await db.exec(`select unassign_member_workout_occurrences('${member1}',array['${a1}']::uuid[],true)`);
+assert.equal((await db.query(`select * from workout_activity_logs where workout_assignment_id='${a1}'`)).rows.length,1,'force retains saved history');
+
+
+await db.exec(`select unassign_member_workout_occurrences('${member1}',array['${groupAssignment}']::uuid[]);
+select unassign_member_workout_occurrences('${member1}',array['${groupAssignment}']::uuid[]);`);
+assert.equal((await db.query('select * from workout_assignment_exclusions')).rows.length,2,'repeat request is idempotent');
+await as(user1);
+assert.equal((await db.query('select * from workout_assignment_exclusions')).rows.length,2,'member can read their exception');
+await deny(`select complete_workout_checklist('${groupAssignment}','${member1}','${b1}')`);
+await deny(`insert into workout_assignment_exclusions(workout_assignment_id,member_profile_id,removed_by) values('${a1}','${member1}','${user1}')`);
+await as(user3);
+assert.equal((await db.query('select * from workout_assignment_exclusions')).rows.length,0,'other member cannot read private exceptions');
+await db.exec(`select complete_workout_checklist('${groupAssignment}','${member3}','${b1}')`);
+await db.exec('reset role');
+assert.equal((await db.query(`select * from workout_assignments where id='${groupAssignment}'`)).rows.length,1,'shared assignment stays');
+assert.equal((await db.query(`select * from workout_program_launch_workouts where assignment_id='${groupAssignment}'`)).rows.length,1,'program link stays');
+await deny(`insert into exercise_set_logs(workout_assignment_id,member_profile_id,exercise_id,set_number,completed) select '${groupAssignment}','${member1}',id,1,true from workout_exercises where block_id='${b1}' limit 1`);
+assert.equal((await db.query(`select * from workout_activity_logs where workout_assignment_id='${a1}'`)).rows.length,1,'earlier saved history stays');
+console.log('Member unassignment: group/program preserved, other member completion allowed, stale writes denied, started history protected, atomic batches and facility/RLS boundaries passed.');
 await db.close();
