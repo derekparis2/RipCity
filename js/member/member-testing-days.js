@@ -11,7 +11,6 @@ const memberTestingComparisonPageSize = 6;
 let memberTestingComparisonLimit = memberTestingComparisonPageSize;
 
 const memberTrainingViewCopy = {
-  'workout-history': {pageTitle:'Workout History',eyebrow:'YOUR TRAINING',title:'See your previous weights and results.',description:'Search your saved workouts and exercise results.'},
   schedule: {
     pageTitle: "Training Calendar",
     eyebrow: "YOUR SCHEDULE",

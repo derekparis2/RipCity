@@ -229,6 +229,7 @@ async function loadWorkoutAssignment(assignmentId) {
           block_order,
           workout_exercises (
             id,
+            exercise_template_id,
             name,
             description,
             tempo,

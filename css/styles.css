@@ -11715,11 +11715,6 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
 .calendar-workout-prescription summary { font-weight:700; cursor:pointer; }
 .calendar-workout-prescription li { margin:10px 0; overflow-wrap:anywhere; }
 .calendar-workout-prescription li > span { display:block; color:var(--muted); font-size:13px; }
-.lifting-history-card { border:1px solid var(--border); border-radius:12px; margin:12px 0; padding:12px; }
-.lifting-history-card summary { cursor:pointer; }
-.lifting-history-card summary > span { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
-.lifting-history-card section { margin:12px 0; border-top:1px solid var(--border); padding-top:10px; }
-.lifting-history-card section p { margin:6px 0; font-size:14px; }
 .platform-habit-form { display:grid; gap:10px; border-top:1px solid var(--border); padding:14px 0; }
 .platform-habit-form label { display:grid; gap:5px; }
 .platform-habit-form label:has([type=checkbox]) { display:flex; align-items:center; }
@@ -11784,3 +11779,15 @@ html[data-facility-style] .workout-session-body .set-log-row input[data-prefille
 @media (max-width: 700px) { .session-block-preview-content { padding: 14px; } }
 
 body.auth-body.workout-session-body.session-logging-mode.has-session-block-preview { overflow: hidden; }
+
+/* Compact, read-only exercise history; closing leaves the logging form untouched. */
+.exercise-history-dialog { width: min(440px, calc(100vw - 28px)); }
+.exercise-history-session { padding: 10px 0; border-top: 1px solid var(--border); }
+.exercise-history-session h4, .exercise-history-workout { margin: 0 0 4px; }
+.exercise-history-workout { color: var(--muted); font-size: .85rem; }
+.exercise-history-session table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.exercise-history-session :is(th, td) { padding: 5px 8px; text-align: left; }
+.exercise-history-session thead { color: var(--muted); }
+.session-exercise-tools { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.session-exercise-tools > button { width: auto; min-height: 40px; padding: 6px 12px; }
+body.has-exercise-history { overflow: hidden; }

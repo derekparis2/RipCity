@@ -1,3 +1,13 @@
+## Exercise-history popup — December 19, 2026
+
+- Implemented the agreed member exercise-history popup; removed the redundant Workout History tab from Training Calendar. Existing calendar past dates and Saved Program History remain available.
+- In a tracked exercise, press History: verify the five most recent sessions show the actual weights/reps (including bodyweight 0 and partial sets). Copied program workouts match by library exercise ID; older unlinked records use exact normalized names. Different IDs, input types and Each Side variants stay separate.
+- Close with Close, Escape or an outside tap; the current set and unsaved values must stay intact. Check phone/desktop scrolling, focus return, loading, no-results and retry states.
+- This is a read-only frontend change; no additional migration is needed.
+- Restored the already-released main-branch AI large-library fix into this feature branch, including its >1,200-exercise regression test. No new AI limit change or migration.
+- Validation: 68 automated test files pass, including history matching/isolation, latest-five display, zero values, pagination, retry/cancel handling and preserved current set/drafts.
+- Audit: no other implementation was marked paused in this package after this popup; the live checks below remain pending until reported as passed.
+
 ## Member-specific workout unassignment — December 18, 2026
 
 - New combined migration: `supabase/migrations/20261218120000_member_workout_exclusions.sql` (after the existing checklist migrations). Apply on staging before deploying the updated reads; production has not been changed by Codex.
@@ -74,21 +84,13 @@ The checklist builder, member warmup list, tracked exercise screen, availability
 calendar/group selection, and block navigation are rendering in the preview.
 These screenshots alone do not confirm a complete save/assign/logging round trip.
 
-### Latest clarification and pause point
+### Exercise-history clarification — completed December 19
 
-Derek clarified that the requested exercise history belongs **inside the member
-workout**, with a History button for the current exercise opening a popup of past
-dates, sets, weights, reps, and other results. The separate Workout History tab
-is not the feature he originally meant.
-
-**Paused at Derek's request before implementation.** Only source inspection was
-done for this popup. Tomorrow: add the exercise-level History button/dialog,
-match historical cloned exercises by library ID with an exact-name fallback for
-legacy records, scope reads to the current member and facility, exclude the
-current assignment, and preserve the current set and unsaved entries on close.
-Add loading/empty/error states and older-result pagination. No history popup code
-or additional migration has been written yet. Update the live-test list below to
-test this popup as the primary history workflow once implemented.
+The originally requested exercise history is now a compact popup inside the member
+workout, showing the last five sessions for the current exercise. The separate
+Workout History tab added to Training Calendar has been removed. Existing calendar
+history and removed-program saved results are retained. See the current popup
+checks at the top of this document; signed-in live testing is still required.
 
 ### Resume Tomorrow: live preview checklist
 
@@ -111,9 +113,11 @@ confirmed in this chat. Do not rerun older migrations blindly.
   tracked sets, then finish the workout. Verify calendar checkmark/progress and
   coach review agree. Exercise standard Next/defaults and partial finish behavior.
   Resize the real desktop browser after entering results.
-- [ ] **Workout History.** Training Calendar → Workout History (beside Schedule
-  and Performance). Search a completed workout/exercise and verify actual weights,
-  reps, zero bodyweight, and results remain after reload.
+- [ ] **Exercise History popup.** During a member workout, press History beside
+  the exercise. Verify the last five sessions, real weights/reps including 0,
+  matching across copied programs, empty/error/retry states and current-set/draft
+  preservation after Close/Escape/outside tap. Confirm Training Calendar has no
+  separate Workout History tab; past dates and Saved Program History still work.
 - [ ] **Builder create/assign.** Checklist plus tracked blocks; verify save/reopen
   retains mode and rounds. Assign to several groups and check the green success
   confirmation appears only after successful creation/assignment. Check desktop

@@ -57,6 +57,8 @@ function getWorkoutProgressUnit(workout = workoutAssignment?.workout) {
 function renderWorkoutSession() {
   const preview = document.getElementById('session-block-preview');
   if (preview?.open) preview.close();
+  const history = document.getElementById('session-exercise-history');
+  if (history?.open) history.close();
   captureCurrentWorkoutDrafts();
   const container = document.getElementById("workout-session-container");
   const workout = workoutAssignment.workout;
@@ -211,6 +213,12 @@ function renderWorkoutSession() {
     button.addEventListener('click', event => {
       const block = blocks[Number(event.currentTarget.dataset.previewBlockIndex)];
       if (block) openWorkoutBlockPreview(block, event.currentTarget);
+    });
+  });
+  container.querySelectorAll('[data-exercise-history]').forEach(button => {
+    button.addEventListener('click', () => {
+      const exercise = getAllExercises().find(row => row.id === button.dataset.exerciseHistory);
+      if (exercise) openExerciseHistory(exercise, button);
     });
   });
   container.querySelector('[data-complete-checklist]')?.addEventListener('click', completeChecklistBlock);
@@ -541,6 +549,7 @@ function renderExerciseSetLogger(exercise, setNumber, stepIndex = null, options 
       ` : ""}
 
       ${getWorkoutDemoUrl(exercise.video_url) ? `<a class="outline-link session-demo-link" href="${window.RipCityUI.attr(getWorkoutDemoUrl(exercise.video_url))}" target="_blank" rel="noopener noreferrer">Watch exercise demo ↗</a>` : ""}
+      <div class="session-exercise-tools"><button class="outline-btn small-inline-btn" type="button" data-exercise-history="${window.RipCityUI.attr(exercise.id)}" aria-haspopup="dialog" aria-label="Previous results for ${window.RipCityUI.attr(exercise.name)}">History</button></div>
       <div class="set-log-list">
         ${renderSetLogger(exercise, setNumber, stepIndex)}
       </div>
@@ -843,5 +852,5 @@ function renderUnassignedWorkoutHistory(workout, logs) {
       const values = [log.weight != null ? log.weight + ' lb' : '', log.reps_completed != null ? log.reps_completed + ' reps' : '', log.band_color, log.time_value, log.distance_value].filter(Boolean).join(' · ');
       return `<section><h3>${text(exercise?.name || block?.name || 'Saved result')}</h3><p>${block ? 'Checklist complete' : `Set ${Number(log.set_number)} · ${text(values || (log.completed ? 'Completed' : 'Partial'))}`}</p>${log.difficulty_rating != null ? `<p>Difficulty: ${text(log.difficulty_rating)}</p>` : ''}${log.athlete_note ? `<p>${text(log.athlete_note)}</p>` : ''}</section>`;
     }).join('') || '<p>No saved results.</p>'}
-    <a class="outline-link" href="${attr(window.RipCityAccess.getFacilityPageUrl('member-history.html'))}">Back to Workout History</a></section>`;
+    <a class="outline-link" href="${attr(window.RipCityAccess.getFacilityPageUrl('member-training.html'))}">Back to Training Calendar</a></section>`;
 }
