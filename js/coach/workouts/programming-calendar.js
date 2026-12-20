@@ -196,7 +196,7 @@ function canManageProgrammingWorkout(row) {
 }
 
 function getCopyableAssignments(assignments = getProgrammingAssignments()) {
-  return assignments.filter(row => row.isDirect && canManageProgrammingWorkout(row));
+  return assignments;
 }
 
 function isProgrammingMemberScope() {
@@ -204,9 +204,7 @@ function isProgrammingMemberScope() {
 }
 
 function getSelectableProgrammingAssignments(assignments = getProgrammingAssignments()) {
-  return isProgrammingMemberScope()
-    ? assignments.filter(canManageProgrammingWorkout)
-    : getCopyableAssignments(assignments);
+  return getCopyableAssignments(assignments);
 }
 
 function confirmStartedWorkoutUnassignment(error) {
@@ -274,20 +272,21 @@ function updateProgrammingSelectionActions() {
   const panel = document.getElementById("programming-workout-actions");
   const copyableCount = getCopyableAssignments(selectedRows).length;
   const canCopyAll = selectedCount > 0 && copyableCount === selectedCount;
+  const canManageAll = selectedRows.every(canManageProgrammingWorkout);
   if (copySelected) {
     copySelected.disabled = !canCopyAll;
     copySelected.textContent = "Copy";
-    copySelected.title = canCopyAll ? 'Copy selected workouts' : 'Only directly assigned workouts can be copied';
+    copySelected.title = canCopyAll ? 'Copy selected workouts' : 'Select workouts to copy';
   }
   if (clear) clear.disabled = selectedCount === 0;
   if (createProgram) {
     createProgram.textContent = "Create Program";
     createProgram.disabled = !canCopyAll;
-    createProgram.title = canCopyAll ? 'Create a program from selected workouts' : 'Only directly assigned workouts can create a program';
+    createProgram.title = canCopyAll ? 'Create a program from selected workouts' : 'Select workouts to create a program';
   }
   if (unassignSelected) {
     unassignSelected.classList.toggle("hidden", selectedCount <= 1);
-    unassignSelected.disabled = selectedCount === 0;
+    unassignSelected.disabled = selectedCount === 0 || !canManageAll;
     unassignSelected.textContent = "Unassign";
   }
   if (!panel) return;
@@ -303,7 +302,7 @@ function updateProgrammingSelectionActions() {
     activeProgrammingWorkoutRow = null;
     document.getElementById('programming-workout-actions-title').textContent = `${selectedCount} workouts selected`;
     document.getElementById('programming-workout-actions-description').textContent = '';
-    document.getElementById('programming-workout-actions-reason').textContent = canCopyAll ? '' : 'Inherited sessions can be unassigned for this member; copying requires direct assignments.';
+    document.getElementById('programming-workout-actions-reason').textContent = canManageAll ? '' : 'Copying is allowed. Only creators or admins can edit or unassign these workouts.';
     ['unassign-programming-workout','delete-programming-workout'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
     panel.classList.remove('hidden');
   }
@@ -350,7 +349,7 @@ function renderProgrammingCalendarWorkouts(rows) {
   const pencil = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/></svg>';
   return rows.map(row => {
     const canManage = canManageProgrammingWorkout(row);
-    const canSelect = (row.isDirect || isProgrammingMemberScope()) && canManage;
+    const canSelect = true;
     const canEdit = canManage && Boolean(programmingActionStates.get(row.assignment.id)?.can_edit);
     const ownershipClass = !row.isDirect ? 'is-inherited' : canManage ? 'is-direct' : 'is-read-only';
     const title = calendarWorkoutTitle(row.workout.title);
@@ -499,21 +498,21 @@ function prepareProgrammingWeekCopy(sourceWeekValue) {
   const sourceWeek = parseProgrammingDate(sourceWeekValue);
   const endValue = formatProgrammingIsoDate(addProgrammingDays(sourceWeek, 6));
   const rows = getCopyableAssignments().filter(row => row.assignment.assigned_date >= sourceWeekValue && row.assignment.assigned_date <= endValue);
-  if (!rows.length) return showWorkoutMessage("No directly assigned workouts were found in that week.", true);
+  if (!rows.length) return showWorkoutMessage("No workouts were found in that week.", true);
   selectProgrammingAssignments(rows);
   openProgrammingCopy(sourceWeek, addProgrammingDays(sourceWeek, 7), "week");
 }
 
 function prepareProgrammingMonthCopy() {
   const rows = getCopyableAssignments(getVisibleMonthAssignments());
-  if (!rows.length) return showWorkoutMessage("No directly assigned workouts were found in this month.", true);
+  if (!rows.length) return showWorkoutMessage("No workouts were found in this month.", true);
   selectProgrammingAssignments(rows);
   openProgrammingCopy(programmingMonth, addProgrammingMonths(programmingMonth, 1), "month");
 }
 
 function prepareSelectedProgrammingCopy() {
   const rows = getCopyableAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id));
-  if (!rows.length) return showWorkoutMessage("Select one or more directly assigned workouts first.", true);
+  if (!rows.length) return showWorkoutMessage("Select one or more workouts first.", true);
   const earliest = rows.reduce((minimum, row) => row.assignment.assigned_date < minimum ? row.assignment.assigned_date : minimum, rows[0].assignment.assigned_date);
   const source = parseProgrammingDate(earliest);
   openProgrammingCopy(source, addProgrammingDays(source, 7), "selection");
@@ -666,7 +665,7 @@ async function copyProgrammingAssignments() {
 
 function createProgramFromProgrammingSelection() {
   const rows = getSelectedProgrammingRows().sort((a, b) => a.assignment.assigned_date.localeCompare(b.assignment.assigned_date));
-  if (!rows.length) return showWorkoutMessage("Select one or more directly assigned workouts first.", true);
+  if (!rows.length) return showWorkoutMessage("Select one or more workouts first.", true);
   const sourceStart = getProgrammingWeekStart(parseProgrammingDate(rows[0].assignment.assigned_date));
   const lastDate = parseProgrammingDate(rows.at(-1).assignment.assigned_date);
   const durationWeeks = Math.round((getProgrammingWeekStart(lastDate) - sourceStart) / (7 * 86400000)) + 1;
@@ -706,11 +705,11 @@ function openProgrammingWorkoutActions() {
   deleteButton.classList.toggle("hidden", !canDelete);
 
   if (!canManage) {
-    reason.textContent = "Read-only. Only its creator or a facility admin can manage it.";
+    reason.textContent = "Copying is allowed. Only its creator or a facility admin can edit or unassign it.";
   } else if (isProgrammingMemberScope()) {
-    reason.textContent = row.isDirect ? "" : "Group or facility session: unassign for this member only. Copying requires direct assignments.";
+    reason.textContent = row.isDirect ? "" : "Unassign affects this member only.";
   } else if (state?.is_program_linked) {
-    reason.textContent = "Part of a program. Manage shared sessions in Programs.";
+    reason.textContent = "Program session: calendar edits affect this occurrence only.";
   } else if (!row.isDirect) {
     reason.textContent = `This workout is inherited from ${row.sourceLabel}. Editing it changes that group occurrence; switch to the group calendar to unassign it.`;
   } else if (state?.is_started) {
@@ -765,7 +764,7 @@ async function removeProgrammingWorkout(deleteWorkout) {
 
 async function unassignSelectedProgrammingWorkouts() {
   const selectedRows = getSelectableProgrammingAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id));
-  if (!selectedRows.length) return showWorkoutMessage("Select one or more directly assigned workouts first.", true);
+  if (!selectedRows.length) return showWorkoutMessage("Select one or more workouts first.", true);
 
   if (isProgrammingMemberScope()) {
     const button = document.getElementById("unassign-programming-selected");

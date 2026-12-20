@@ -124,3 +124,5 @@ document:
 Because an acceptance references the exact current Terms/Privacy pair, changing
 either current document automatically requires every account to accept again.
 Historical acceptances remain intact.
+
+- `20261219210000_calendar_occurrence_overrides.sql`: enables creator/admin calendar edits for unstarted program occurrences, preserves local overrides through template refresh, and keeps existing saved-activity protection. Apply after checklist/member-exclusion migrations; existing rows default to no override.

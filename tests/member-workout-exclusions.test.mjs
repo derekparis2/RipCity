@@ -23,7 +23,7 @@ assert.equal(rows.length,1,'overlapping direct/group sources displayed once');
 assert.equal(rows[0].relatedAssignmentIds.length,2,'both overlapping sources removed together');
 assert.equal(context.getSelectableProgrammingAssignments().length,1);
 vm.runInContext('recentWorkoutRows=[{id:"w",created_by:"coach",workout_assignments:[rows[0].workout_assignments[0]]}]',context);
-assert.equal(context.getCopyableAssignments().length,0,'inherited member selections cannot accidentally be copied');
+assert.equal(context.getCopyableAssignments().length,1,'visible inherited member workouts can be copied');
 assert.equal(context.getSelectableProgrammingAssignments().length,1,'inherited workouts can be selected for member unassignment');
 scope.type='group';scope.id='g';
 assert.equal(context.getCopyableAssignments().length,1,'group copying behavior preserved');

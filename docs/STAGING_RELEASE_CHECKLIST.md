@@ -1,3 +1,13 @@
+## Group occurrence edits and broad copying — December 19, 2026
+
+- New migration: `supabase/migrations/20261219210000_calendar_occurrence_overrides.sql`. Keep separate from migrations already applied. It depends on the earlier checklist/member-unassignment schema.
+- The calendar pencil supports unstarted program sessions as well as ordinary assignments, for the workout creator or a facility admin. Editing a group occurrence replaces that group's prescription on that date, preserves its assignment ID/member exclusions and program link, and marks the snapshot as a calendar override. Reusable templates and other groups' snapshots remain unchanged.
+- Program updates must not overwrite a customized calendar snapshot. Admin editing preserves the original program snapshot owner so its coach can still manage the program afterward. Group edits remain blocked if ANY member has saved set/checklist activity; no history is rewritten.
+- Copy now accepts any visible same-facility workout: direct, inherited, program-linked, started/completed or another coach's. Copies are independent prescriptions with no member results or exclusions. Same-facility destination validation and the existing occupied-date rejection remain. Copy permission does not grant edit/delete/unassign permission.
+- Return to step 10: edit an unstarted program workout for a group, compare both members, original template and another group, then update the reusable program and ensure the customized occurrence survives. Confirm a group session with one member's activity has no pencil and saving an old editor is rejected.
+- Copy an inherited/other-coach started program workout to an empty test date. Confirm full prescriptions/checklist rounds/tempo/Each Side survive, with no copied results. Repeat as a normal coach; cross-facility sources/targets must fail.
+- Validation: 72 Node test files pass. Local PostgreSQL fixture executes the migration and checks override persistence through program saves, other-group/template isolation, admin ownership, started/checklist protections and same-facility copying without results. Deployed testing pending.
+
 ## Calendar card controls and short unassign dialog — December 19, 2026
 
 - Current design supersedes the earlier More-menu toolbar: eye preview and permitted pencil edit are on each workout card; bulk Copy, Create Program, Unassign, eligible Delete and Clear are directly visible. Copy Month remains beside the month. The toolbar shows the selection count once.
@@ -106,7 +116,7 @@ checks come last. Keep test data separate from real members' workout history.
 
 - Start two sessions as the member. Select them with an unstarted session; attempt bulk removal. The compact confirmation offers View affected workouts for blocked names/dates; before confirmation nothing has been removed.
 - Cancel force: no selected session disappears. Retry/confirm force: selected sessions leave this member's schedule, and saved results remain read-only in Saved Program History under Training Calendar.
-- Missing/unavailable or unauthorized selections must block the whole request; force cannot override permissions. Ordinary coach cannot remove another coach's workout; facility admin can manage it.
+- Missing/unavailable or unauthorized selections must block the whole request; force cannot override permissions. Ordinary coach can copy another coach's workout but cannot edit/unassign it; facility admin can manage it.
 
 ## 14. Stale open session
 
