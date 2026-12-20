@@ -193,9 +193,9 @@
         field(blockDetails, 'Block name', block, raw?.blocks?.[blockIndex], 'name', { required: true, max: 80, onChange: value => { blockSummary.textContent = value; } });
         block.checklist_rounds ??= 1;
         const flowLabel = add('label', '', blockDetails); flowLabel.className = 'ai-draft-field';
-        add('span', 'Member flow', flowLabel);
+        add('span', 'Block format', flowLabel);
         const flow = add('select', '', flowLabel);
-        for (const [value, label] of [['tracked','Track exercises'],['checklist','Checklist — complete together']]) { const option = add('option', label, flow); option.value = value; }
+        for (const [value, label] of [['tracked','Log each set'],['checklist','Complete as a list']]) { const option = add('option', label, flow); option.value = value; }
         flow.value = block.completion_mode || 'tracked';
         const rounds = field(blockDetails, 'Checklist rounds', block, raw?.blocks?.[blockIndex], 'checklist_rounds', { numeric: true, min: 1, upper: 20 });
         const modeRefreshers = [];

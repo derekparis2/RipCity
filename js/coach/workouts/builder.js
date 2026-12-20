@@ -472,7 +472,7 @@ function createBlockCard(index) {
         </div>
       </div>
 
-      <div class="block-completion-settings"><label>Member flow<select class="block-completion-mode"><option value="tracked">Track exercises</option><option value="checklist">Checklist — complete together</option></select></label><label>Checklist rounds<input class="block-checklist-rounds" type="number" min="1" max="20" value="1" /></label><small>Checklist shows the full list without individual result entry. Rounds repeat the entire list.</small></div>
+      <div class="block-completion-settings"><label>Block format<select class="block-completion-mode"><option value="tracked">Log each set</option><option value="checklist">Complete as a list</option></select></label><label>Checklist rounds<input class="block-checklist-rounds" type="number" min="1" max="20" value="1" /></label><small>Checklist shows the full list without individual result entry. Rounds repeat the entire list.</small></div>
       <div class="block-exercise-list" data-block-exercise-list></div>
     </article>
   `;

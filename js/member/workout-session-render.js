@@ -793,7 +793,10 @@ function renderBlockExerciseList(block) {
 }
 function renderChecklistBlock(block) {
   const complete = Boolean(findExistingLog(block.id, 1)?.completed);
-  return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Follow the full list at your own pace.</p>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? 'Completed — continue' : 'Complete block'}</button></section>`;
+  const rounds = Number(block.checklist_rounds || 1);
+  const roundLabel = `${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
+  const instruction = rounds === 1 ? 'Complete the full list once.' : rounds === 2 ? 'Complete the full list twice.' : `Complete the full list ${rounds} times.`;
+  return `<section class="session-checklist-block"><h3 data-session-heading tabindex="-1">${window.RipCityUI.text(block.name)}</h3><div class="session-checklist-rounds"><strong><span aria-hidden="true">↻</span> ${roundLabel}</strong><p>${instruction}</p></div>${renderBlockExerciseList(block)}<button class="primary-btn" type="button" data-complete-checklist>${complete ? '✓ Completed · Continue' : `Finish ${roundLabel}`}</button></section>`;
 }
 
 function getBlockExerciseTargetText(block, exercise) {
