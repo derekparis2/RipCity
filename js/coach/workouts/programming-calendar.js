@@ -233,22 +233,55 @@ async function unassignProgrammingMemberRows(rows) {
 }
 
 function updateProgrammingSelectionActions() {
-  const selectedCount = selectedProgrammingAssignmentIds.size;
+  const selectedRows = getSelectableProgrammingAssignments().filter(row => selectedProgrammingAssignmentIds.has(row.assignment.id));
+  const selectedCount = selectedRows.length;
   const copySelected = document.getElementById("copy-programming-selected");
   const clear = document.getElementById("clear-programming-selection");
   const createProgram = document.getElementById("create-program-from-selection");
   const unassignSelected = document.getElementById("unassign-programming-selected");
+  const panel = document.getElementById("programming-workout-actions");
+  const copyableCount = getCopyableAssignments(selectedRows).length;
+  const canCopyAll = selectedCount > 0 && copyableCount === selectedCount;
   if (copySelected) {
-    copySelected.disabled = selectedCount === 0;
-    copySelected.textContent = selectedCount ? `Copy Selected (${selectedCount})` : "Copy Selected";
+    copySelected.disabled = !canCopyAll;
+    copySelected.textContent = "Copy";
+    copySelected.title = canCopyAll ? 'Copy selected workouts' : 'Only directly assigned workouts can be copied';
   }
   if (clear) clear.disabled = selectedCount === 0;
-  if (createProgram) createProgram.textContent = selectedCount ? `Create Program (${selectedCount})` : "Create Program";
-  if (unassignSelected) {
-    unassignSelected.classList.toggle("hidden", selectedCount === 0);
-    unassignSelected.disabled = selectedCount === 0;
-    unassignSelected.textContent = selectedCount ? `Unassign Selected (${selectedCount})` : "Unassign Selected";
+  if (createProgram) {
+    createProgram.textContent = "Create Program";
+    createProgram.disabled = !canCopyAll;
+    createProgram.title = canCopyAll ? 'Create a program from selected workouts' : 'Only directly assigned workouts can create a program';
   }
+  if (unassignSelected) {
+    unassignSelected.classList.toggle("hidden", selectedCount <= 1);
+    unassignSelected.disabled = selectedCount === 0;
+    unassignSelected.textContent = "Unassign";
+  }
+  if (!panel) return;
+  if (!selectedCount) {
+    panel.classList.add('hidden');
+    activeProgrammingWorkoutRow = null;
+    closeProgrammingSelectionMenu();
+    return;
+  }
+  if (selectedCount === 1) {
+    activeProgrammingWorkoutRow = selectedRows[0];
+    document.getElementById('preview-programming-workout')?.classList.remove('hidden');
+    openProgrammingWorkoutActions();
+  } else {
+    activeProgrammingWorkoutRow = null;
+    document.getElementById('programming-workout-actions-title').textContent = `${selectedCount} workouts selected`;
+    document.getElementById('programming-workout-actions-description').textContent = '';
+    document.getElementById('programming-workout-actions-reason').textContent = canCopyAll ? '' : 'Inherited sessions can be unassigned for this member; copying requires direct assignments.';
+    ['preview-programming-workout','edit-programming-workout','unassign-programming-workout','delete-programming-workout'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    panel.classList.remove('hidden');
+  }
+}
+
+function closeProgrammingSelectionMenu() {
+  const menu = document.getElementById('programming-selection-menu');
+  if (menu) menu.open = false;
 }
 
 async function refreshProgrammingActionStates(assignments) {
@@ -389,8 +422,8 @@ function renderProgrammingCalendar() {
   const calendarRoots = [grid, agenda].filter(Boolean);
   calendarRoots.flatMap(root => [...root.querySelectorAll("[data-calendar-workout]")]).forEach(button => {
     button.addEventListener("click", () => {
-      activeProgrammingWorkoutRow = getProgrammingAssignments().find(row => row.assignment.id === button.dataset.calendarWorkoutAssignment) || null;
-      openProgrammingWorkoutActions();
+      const row = getProgrammingAssignments().find(row => row.assignment.id === button.dataset.calendarWorkoutAssignment);
+      openCalendarWorkoutPreview(row, button);
     });
   });
   calendarRoots.flatMap(root => [...root.querySelectorAll("[data-calendar-assignment]")]).forEach(input => {
@@ -419,6 +452,7 @@ function selectProgrammingAssignments(rows) {
 function clearProgrammingSelection() {
   selectedProgrammingAssignmentIds.clear();
   closeProgrammingCopy();
+  closeProgrammingWorkoutActions();
   renderProgrammingCalendar();
 }
 
@@ -627,7 +661,8 @@ function openProgrammingWorkoutActions() {
     : row.assignment.target_type === "member"
       ? `this member on ${formatDisplayDate(row.assignment.assigned_date)}`
       : `the facility on ${formatDisplayDate(row.assignment.assigned_date)}`;
-  description.textContent = `${row.workout.title} · ${targetScope}`;
+  document.getElementById('programming-workout-actions-title').textContent = row.workout.title;
+  description.textContent = targetScope;
 
   const canManage = canManageProgrammingWorkout(row);
   const canEdit = canManage && Boolean(state?.can_edit);
@@ -639,28 +674,28 @@ function openProgrammingWorkoutActions() {
   deleteButton.classList.toggle("hidden", !canDelete);
 
   if (!canManage) {
-    reason.textContent = "This workout was created by another coach and is read-only. A facility admin can manage it.";
+    reason.textContent = "Read-only. Only its creator or a facility admin can manage it.";
   } else if (isProgrammingMemberScope()) {
-    reason.textContent = "Unassign removes this session for this member only, including sessions inherited from a group program. Their saved activity is protected.";
+    reason.textContent = !row.isDirect && canEdit ? "Edit affects the group occurrence; unassign affects this member only." : "Unassign affects this member only. Saved results are retained.";
   } else if (state?.is_program_linked) {
-    reason.textContent = "This occurrence belongs to a program. Edit or remove it through the program so every linked assignment stays consistent.";
+    reason.textContent = "Part of a program. Manage shared sessions in Programs.";
   } else if (!row.isDirect) {
     reason.textContent = `This workout is inherited from ${row.sourceLabel}. Editing it changes that group occurrence; switch to the group calendar to unassign it.`;
   } else if (state?.is_started) {
-    reason.textContent = "A member has already started this occurrence, so it is protected from editing or removal.";
+    reason.textContent = "Started workout: editing and group removal are protected.";
   } else if (!canDelete) {
-    reason.textContent = "You can edit or unassign this occurrence. Delete is hidden because the workout is also assigned elsewhere or used by a program.";
+    reason.textContent = "Assigned elsewhere: edit or unassign this occurrence only.";
   } else {
-    reason.textContent = "Edit changes only this calendar occurrence. Unassign removes it from this date; Delete permanently removes the unused workout.";
+    reason.textContent = "";
   }
   panel.classList.remove("hidden");
-  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function closeProgrammingWorkoutActions() {
   const preview = document.getElementById('calendar-workout-preview');
   if (preview?.open) preview.close();
   activeProgrammingWorkoutRow = null;
+  closeProgrammingSelectionMenu();
   document.getElementById("programming-workout-actions")?.classList.add("hidden");
 }
 
@@ -785,6 +820,14 @@ function initProgrammingCalendar() {
   document.getElementById("cancel-copy-programming")?.addEventListener("click", closeProgrammingCopy);
   document.getElementById("add-programming-destination")?.addEventListener("click", addProgrammingDestination);
   document.getElementById("confirm-copy-programming")?.addEventListener("click", copyProgrammingAssignments);
+  const selectionMenu = document.getElementById('programming-selection-menu');
+  selectionMenu?.addEventListener('click', event => { if (event.target.closest('button')) closeProgrammingSelectionMenu(); });
+  selectionMenu?.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    closeProgrammingSelectionMenu();
+    selectionMenu.querySelector('summary')?.focus();
+  });
+  document.addEventListener('click', event => { if (selectionMenu?.open && !selectionMenu.contains(event.target)) closeProgrammingSelectionMenu(); });
   document.getElementById("preview-programming-workout")?.addEventListener("click", event => openCalendarWorkoutPreview(activeProgrammingWorkoutRow, event.currentTarget));
   document.getElementById("close-programming-workout-actions")?.addEventListener("click", closeProgrammingWorkoutActions);
   document.getElementById("edit-programming-workout")?.addEventListener("click", () => {
