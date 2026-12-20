@@ -154,3 +154,19 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
   .workout-session-body.session-logging-mode .session-exercise-description { font-size: 12px; }
   .workout-session-body.session-logging-mode .session-exercise-description > summary { min-height: 40px; }
 }
+
+/* Account actions are wrapped by coach-nav.js; match nested logout buttons too. */
+@media(max-width:1040px) {
+  .app-shell > .h2k-header:has([data-coach-nav]) { gap: 10px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) > .auth-brand { min-width: 0; flex: 1 1 auto; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand > div { min-width: 0; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .coach-header-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .coach-session-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) :is(.coach-session-actions > button, .coach-session-actions > a, .coach-nav-toggle) { flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 10px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+}
+@media(max-width:430px) {
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand { gap: 7px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand h1 { font-size: 18px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand img { width: 34px; height: 34px; flex-shrink: 0; }
+}
