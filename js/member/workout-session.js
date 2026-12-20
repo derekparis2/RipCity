@@ -393,3 +393,21 @@ window.addEventListener("beforeunload", event => {
     event.returnValue = "";
   }
 });
+
+async function completeChecklistBlock() {
+  if (workoutSessionSaving) return;
+  const steps = getWorkoutSessionSteps(workoutAssignment.workout);
+  const step = steps[currentSessionStepIndex];
+  if (!step?.checklist) return;
+  try {
+    setWorkoutSaveBusy(true);
+    const {error} = await db.rpc('complete_workout_checklist', {p_assignment_id:workoutAssignment.id, p_member_id:workoutMemberProfile.id, p_block_id:step.block.id});
+    if (error) throw error;
+    existingSetLogs = await loadExistingSetLogs(workoutAssignment.id);
+    setWorkoutSaveBusy(false);
+    if (currentSessionStepIndex + 1 < steps.length) goToSessionStep(currentSessionStepIndex + 1);
+    else { workoutSessionView = 'summary'; updateWorkoutSessionHistory('replace'); renderWorkoutSession(); scrollWorkoutSessionViewIntoPlace(); }
+    showWorkoutSessionToast('Block complete');
+  } catch(error) { showWorkoutSessionMessage(error.message || 'Could not complete block. Try again.', true); }
+  finally { setWorkoutSaveBusy(false); }
+}

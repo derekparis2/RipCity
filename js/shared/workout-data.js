@@ -99,9 +99,9 @@
   }
 
   function getWorkoutTotalSets(workout) {
-    return getWorkoutExercises(workout).reduce((total, exercise) => {
-      return total + Number(exercise.sets || 1);
-    }, 0);
+    return getWorkoutBlocks(workout).reduce((total, block) => total + (block.completion_mode === 'checklist'
+      ? (getBlockExercises(block).length ? 1 : 0)
+      : getBlockExercises(block).reduce((sum, exercise) => sum + Number(exercise.sets || 1), 0)), 0);
   }
 
   function summarizeSetLogs(logs, workout) {
@@ -138,8 +138,13 @@
     return assignment?.workout?.facility_id === facilityId;
   }
 
-  function isAssignmentVisibleToMember(assignment, { facilityId, memberProfileId, groupIds = [] }) {
+  function isAssignmentExcludedForMember(assignment, memberProfileId) {
+    return (assignment?.workout_assignment_exclusions || []).some(row => row.member_profile_id === memberProfileId);
+  }
+
+  function isAssignmentVisibleToMember(assignment, { facilityId, memberProfileId, groupIds = [], includeExcluded = false }) {
     if (!isAssignmentInFacility(assignment, facilityId)) return false;
+    if (!includeExcluded && isAssignmentExcludedForMember(assignment, memberProfileId)) return false;
 
     if (assignment.target_type === "facility") {
       return assignment.target_facility_id === facilityId;
@@ -160,7 +165,7 @@
     const byWorkoutDate = new Map();
 
     assignments.forEach(assignment => {
-      const key = assignment.calendar_removed_at ? `history:${assignment.id}` : `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
+      const key = assignment.calendar_removed_at || assignment.workout_assignment_exclusions?.length ? `history:${assignment.id}` : `${assignment.workout?.id || assignment.workout_id}:${assignment.assigned_date}`;
       const current = byWorkoutDate.get(key);
 
       if (!current) {
@@ -209,7 +214,7 @@
     for (let offset = 0; offset < ids.length; offset += 100) {
       const batch = ids.slice(offset, offset + 100);
       logs.push(...await loadAllRows(() => {
-        let query = db.from("exercise_set_logs").select("*")
+        let query = db.from("workout_activity_logs").select("*")
           .in("workout_assignment_id", batch).order("id", { ascending: true });
         if (memberProfileId) query = query.eq("member_profile_id", memberProfileId);
         return query;
@@ -258,6 +263,7 @@
     getWorkoutExercises,
     getWorkoutTotalSets,
     isAssignmentVisibleToMember,
+    isAssignmentExcludedForMember,
     loadAllRows,
     loadAssignmentAttributions,
     loadMemberGroupIds,

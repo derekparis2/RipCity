@@ -96,6 +96,12 @@ staging application.
 - `20261108190000_add_platform_admin_invites.sql` adds owner-only, seven-day,
   single-use first-admin invitations. A claim creates only pending admin access
   in the selected facility and continues through the normal approval workflow.
+- `20261214120000_checklist_workout_blocks.sql` adds optional full-list blocks,
+  one member completion per block, shared progress reads, and preservation through
+  AI approval, program cloning, and linked-workout updates. Existing blocks remain
+  tracked. Apply before deploying the matching frontend.
+- `20261214130000_platform_habit_controls.sql` adds owner-only catalog reads and
+  habit creation/edit/deactivation. Deactivation retains historical logs.
 - Future changes must use a later UTC timestamp and a descriptive name, such as
   `20260817090000_add_facility_timezone.sql`.
 
@@ -118,3 +124,5 @@ document:
 Because an acceptance references the exact current Terms/Privacy pair, changing
 either current document automatically requires every account to accept again.
 Historical acceptances remain intact.
+
+- `20261219210000_calendar_occurrence_overrides.sql`: enables creator/admin calendar edits for unstarted program occurrences, preserves local overrides through template refresh, and keeps existing saved-activity protection. Apply after checklist/member-exclusion migrations; existing rows default to no override.

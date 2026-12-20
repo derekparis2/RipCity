@@ -224,6 +224,8 @@ async function saveWorkout(event) {
         id: createClientId(),
         workout_id: workoutId,
         name: block.name,
+        completion_mode: block.completion_mode,
+        checklist_rounds: block.checklist_rounds,
         block_order: block.block_order
     }));
     
@@ -306,7 +308,7 @@ async function saveWorkout(event) {
         groupIds,
         memberProfileId,
         assignedDates
-      }));
+      }), false, { success: true });
     } else {
       showWorkoutMessage(`Workout "${title}" saved as a draft.`);
     }

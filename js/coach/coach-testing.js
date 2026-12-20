@@ -471,6 +471,30 @@ function fillTestingEditor(day) {
   document.getElementById("testing-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function copyTestingDayToBuilder(day) {
+  if (!day?.testing_day_tests?.length) {
+    showTestingMessage("This Testing Day has no tests to copy.", true);
+    return;
+  }
+  if (!window.confirm("Copy this Testing Day into the builder? This replaces the current builder draft. The original Testing Day and its results stay unchanged.")) return;
+
+  resetTestingEditor({ open: true });
+  document.getElementById("testing-day-name").value = `${(day.name || "Testing Day").slice(0, 115)} Copy`;
+  document.getElementById("testing-day-description").value = day.description || "";
+  document.getElementById("testing-editor-title").textContent = "Copy Testing Day";
+  testingTests = [...day.testing_day_tests]
+    .sort((a, b) => Number(a.test_order || 0) - Number(b.test_order || 0))
+    .map(test => makeTest({
+      name: test.name, description: test.description, unit: test.unit,
+      input_type: test.input_type, ranking_direction: test.ranking_direction
+    }));
+  renderTestingTests();
+  updateTestingRosterSummary();
+  setOpenTestingStep("tests");
+  document.getElementById("testing-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  showTestingMessage("Copied into a new draft. Choose a date and roster, then save or schedule it.");
+}
+
 async function saveTestingDay(event) {
   event.preventDefault();
   const submitter = event.submitter;
@@ -888,6 +912,7 @@ function renderTestingDayList() {
           ${day.status === "scheduled" ? `<button class="primary-btn small-inline-btn" type="button" data-testing-action="edit-results">Enter Results</button>` : ""}
           ${day.status === "completed" ? `<button class="primary-btn small-inline-btn" type="button" data-testing-action="view-results">View Results</button><button class="outline-btn small-inline-btn" type="button" data-testing-action="edit-results">Edit Results</button>` : ""}
           ${day.status === "scheduled" ? `<button class="primary-btn small-inline-btn testing-finish-btn" type="button" data-testing-action="finish">Finish Testing Day</button>` : ""}
+          <button class="outline-btn small-inline-btn" type="button" data-testing-action="copy">Copy to Builder</button>
           ${canEdit ? `<button class="outline-btn small-inline-btn" type="button" data-testing-action="edit">Edit</button>` : ""}
           ${day.status === "draft" ? `<button class="primary-btn small-inline-btn" type="button" data-testing-action="schedule">Schedule</button>` : ""}
           ${day.status === "scheduled" ? `<button class="outline-btn small-inline-btn danger-btn" type="button" data-testing-action="cancel">Cancel Day</button>` : ""}
@@ -917,6 +942,11 @@ async function handleTestingDayAction(button) {
     if (expandedTestingDayIds.has(day.id)) expandedTestingDayIds.delete(day.id);
     else expandedTestingDayIds.add(day.id);
     renderTestingDayList();
+    return;
+  }
+
+  if (action === "copy") {
+    copyTestingDayToBuilder(day);
     return;
   }
 

@@ -10,7 +10,7 @@ const records = ids.flatMap(workout_assignment_id => Array.from({length:3}, (_, 
 const requests = [];
 const context = vm.createContext({window:{}, db:{
   from(table) {
-    assert.equal(table,'exercise_set_logs');
+    assert.equal(table,'workout_activity_logs');
     const request = { ids:[], member:null };
     return {
       select(){return this;}, in(column, batch){assert.equal(column,'workout_assignment_id');request.ids=batch;return this;},
