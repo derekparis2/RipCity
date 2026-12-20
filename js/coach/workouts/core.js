@@ -5,12 +5,15 @@
 // and history modules. Feature-specific rendering and Supabase calls belong in
 // their own files so the page controller stays easy to review.
 
-function showWorkoutMessage(message, isError = false) {
+function showWorkoutMessage(message, isError = false, { success = false } = {}) {
   const element = document.getElementById("coach-workouts-message");
-  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "coach-workouts-message" }); return; }
+  element?.classList.toggle('workout-success-message', Boolean(message && success && !isError));
+  if (window.AppFeedback) { window.AppFeedback.show(element, message, isError, { key: "coach-workouts-message", autoClose: success && !isError }); return; }
   if (!element) return;
 
   element.textContent = message;
+  element.hidden = !message;
+  element.setAttribute('role', 'status');
   element.classList.toggle("error-message", isError);
 }
 

@@ -35,6 +35,7 @@ const COACH_WORKOUT_ASSIGNMENT_SELECT = `
   target_facility_id,
   target_group_id,
   target_member_profile_id,
+  workout_assignment_exclusions(member_profile_id),
   workout:workouts (
     id,
     facility_id,
@@ -50,6 +51,8 @@ const COACH_WORKOUT_ASSIGNMENT_SELECT = `
     workout_blocks (
       id,
       name,
+          completion_mode,
+          checklist_rounds,
       block_order,
       workout_exercises (
         id,
@@ -59,6 +62,8 @@ const COACH_WORKOUT_ASSIGNMENT_SELECT = `
         reps,
         input_type,
         is_unilateral,
+        tempo,
+        rest_time,
         exercise_order
       )
     )
@@ -531,6 +536,7 @@ async function loadCoachMemberTrainingHistoryLogs(member, weeks) {
   const assignments = window.RipCityWorkoutData
     .dedupeAssignmentsByWorkoutDate((data || []).filter(assignment => {
       if (assignment.workout?.facility_id !== facilityId) return false;
+      if (window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, member.memberProfileId)) return false;
       if (assignment.target_type === "facility") return assignment.target_facility_id === facilityId;
       if (assignment.target_type === "member") return assignment.target_member_profile_id === member.memberProfileId;
       if (assignment.target_type === "group") return groupIds.includes(assignment.target_group_id);
@@ -752,6 +758,7 @@ function getMemberCompletionStatusLabel(status) {
 }
 
 function getAssignedMembersForWorkout(assignment, members, groupMemberships, facilityId) {
+  members = members.filter(member => !window.RipCityWorkoutData.isAssignmentExcludedForMember(assignment, member.memberProfileId));
   if (assignment.target_type === "facility" && assignment.target_facility_id === facilityId) {
     return members;
   }
@@ -1199,7 +1206,7 @@ function bindCoachWorkoutDetailButtons() {
     button.addEventListener("click", () => {
       const rowIndex = Number(button.dataset.reviewRow);
       const memberProfileId = button.dataset.memberId;
-      openCoachWorkoutDetail(rowIndex, memberProfileId);
+      openCoachWorkoutDetail(rowIndex, memberProfileId, button);
     });
   });
 
@@ -1270,7 +1277,7 @@ function formatAssignmentTarget(assignment) {
   return "Assignment";
 }
 
-function openCoachWorkoutDetail(rowIndex, memberProfileId) {
+function openCoachWorkoutDetail(rowIndex, memberProfileId, trigger = null) {
   const detail = document.getElementById("coach-workout-detail");
   const reviewRow = coachWorkoutReviewRows[rowIndex];
   const member = reviewRow?.assignedMembers.find(row => row.memberProfileId === memberProfileId);
@@ -1284,69 +1291,81 @@ function openCoachWorkoutDetail(rowIndex, memberProfileId) {
     <div class="coach-workout-detail-heading">
       <div>
         <p class="eyebrow">MEMBER RESULTS</p>
-        <h4>${window.RipCityUI.text(member.name)}</h4>
+        <h4 tabindex="-1" data-result-heading>${window.RipCityUI.text(member.name)}</h4>
         <p>${window.RipCityUI.text(reviewRow.workout?.title, "Workout")} · ${window.RipCityUI.text(window.RipCityWorkoutData.formatDateLabel(reviewRow.assignment.assigned_date))}</p>
       </div>
       <button class="outline-btn" id="close-workout-detail-btn" type="button">Close</button>
     </div>
 
+    <div class="coach-result-overview">
+      <span><small>Status</small><strong>${window.RipCityUI.text(getMemberCompletionStatusLabel(getMemberCompletionStatus(member)))}</strong></span>
+      <span><small>Progress</small><strong>${member.summary.completedSets}/${member.summary.totalSets}</strong></span>
+      <div class="coach-result-disclosures">
+        <button type="button" class="outline-btn small-inline-btn" data-expand-results>Expand all</button>
+        <button type="button" class="outline-btn small-inline-btn" data-collapse-results>Collapse all</button>
+      </div>
+    </div>
     <div class="coach-workout-detail-list">
-      ${exercises.map(exercise => renderCoachExerciseResult(exercise, member.logs)).join("")}
+      ${exercises.length ? window.RipCityWorkoutData.getWorkoutBlocks(reviewRow.workout).map((block, index) => block.completion_mode === 'checklist' ? `<details class="coach-exercise-result-card" open><summary><div class="coach-exercise-result-title"><h5>${window.RipCityUI.text(block.name)}</h5><p>Checklist · ${Number(block.checklist_rounds || 1)} rounds · No individual set tracking</p></div><span class="coach-exercise-result-progress">${member.logs.some(log => log.exercise_id === block.id && log.completed) ? 'Complete' : 'Not completed'}</span></summary><ul>${window.RipCityWorkoutData.getBlockExercises(block).map(exercise => `<li>${window.RipCityUI.text(exercise.name)} · ${window.RipCityUI.text(exercise.reps || 'Complete')}${exercise.is_unilateral ? ' each side' : ''}</li>`).join('')}</ul></details>` : window.RipCityWorkoutData.getBlockExercises(block).map((exercise, exerciseIndex) => renderCoachExerciseResult(exercise, member.logs, {open:index===0 && exerciseIndex===0})).join('')).join("") : '<p class="empty-state">No exercises in this workout.</p>'}
     </div>
   `;
 
   document.getElementById("close-workout-detail-btn")?.addEventListener("click", () => {
     detail.classList.add("hidden");
     detail.innerHTML = "";
+    trigger?.focus({ preventScroll: true });
+    trigger?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  detail.querySelector('[data-expand-results]')?.addEventListener('click', () => {
+    detail.querySelectorAll('.coach-exercise-result-card').forEach(card => { card.open = true; });
+  });
+  detail.querySelector('[data-collapse-results]')?.addEventListener('click', () => {
+    detail.querySelectorAll('.coach-exercise-result-card').forEach(card => { card.open = false; });
+  });
+  detail.querySelector('[data-result-heading]')?.focus({ preventScroll: true });
 
   detail.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function renderCoachExerciseResult(exercise, logs) {
+function renderCoachExerciseResult(exercise, logs, { open = false } = {}) {
   const setCount = Number(exercise.sets || 1);
   const rows = [];
-
+  let completed = 0;
   for (let setNumber = 1; setNumber <= setCount; setNumber++) {
-    const log = logs.find(item =>
-      item.exercise_id === exercise.id &&
-      Number(item.set_number) === setNumber
-    );
-
+    const log = logs.find(item => item.exercise_id === exercise.id && Number(item.set_number) === setNumber);
+    if (log?.completed) completed++;
+    const status = log?.completed ? 'Complete' : log ? 'Partial' : 'Not logged';
     rows.push(`
-      <div class="coach-set-result-row ${log?.completed ? "complete" : ""}">
-        <strong>Set ${setNumber}</strong>
-        <span>${log?.completed ? "Complete" : "Missing"}</span>
-        <span>${formatSetActuals(log)}</span>
-        <span>${log?.difficulty_rating ? `${log.difficulty_rating}/10` : "No RPE"}</span>
-      </div>
-    `);
+      <div class="coach-set-result-row ${log?.completed ? 'complete' : ''}">
+        <strong class="coach-result-set">Set ${setNumber}</strong>
+        <span class="coach-result-status">${status}</span>
+        <div class="coach-result-actual"><small>Actual result</small><strong>${formatSetActuals(log)}</strong></div>
+        <div class="coach-result-effort"><small>Difficulty</small><strong>${window.RipCityUI.text(log?.difficulty_rating ? `${log.difficulty_rating}/10` : '—')}</strong></div>
+        ${log?.athlete_note ? `<p class="coach-result-note"><small>Member note</small>${window.RipCityUI.text(log.athlete_note)}</p>` : ''}
+      </div>`);
   }
-
+  const tracking = {weight_reps:'Weight + Reps',band_color:'Band + Reps',time:'Time',distance:'Distance',completion:'Completion',custom:'Custom'}[exercise.input_type] || 'Result';
   return `
-    <article class="coach-exercise-result-card">
-      <div>
-        <h5>${window.RipCityUI.text(exercise.name)}</h5>
-        <p>${window.RipCityUI.text(exercise.sets || 1)} x ${window.RipCityUI.text(exercise.reps || "complete")}${exercise.is_unilateral ? " each side" : ""} · ${window.RipCityUI.text(exercise.input_type)}</p>
-      </div>
-      <div class="coach-set-result-list">${rows.join("")}</div>
-    </article>
-  `;
+    <details class="coach-exercise-result-card" ${open ? 'open' : ''}>
+      <summary>
+        <div class="coach-exercise-result-title">
+          <h5>${window.RipCityUI.text(exercise.name)}</h5>
+          <p>${window.RipCityUI.text(exercise.sets || 1)} × ${window.RipCityUI.text(exercise.reps || 'complete')}${exercise.is_unilateral ? ' each side' : ''} · ${tracking}${exercise.tempo ? ` · Tempo ${window.RipCityUI.text(exercise.tempo)}` : ''}${exercise.rest_time ? ` · Rest ${window.RipCityUI.text(exercise.rest_time)}` : ''}</p>
+        </div>
+        <span class="coach-exercise-result-progress">${completed}/${setCount} complete</span>
+      </summary>
+      <div class="coach-set-result-list">${rows.join('')}</div>
+    </details>`;
 }
 
 function formatSetActuals(log) {
-  if (!log) return "No result";
-
+  if (!log) return 'No result yet';
   const parts = [
-    log.weight !== null ? `${log.weight} lb` : "",
-    log.reps_completed !== null ? `${log.reps_completed} reps` : "",
-    log.band_color || "",
-    log.time_value || "",
-    log.distance_value || "",
-    log.athlete_note || ""
+    log.weight != null ? `${log.weight} lb` : '',
+    log.reps_completed != null ? `${log.reps_completed} reps` : '',
+    log.band_color || '', log.time_value || '', log.distance_value || ''
   ].filter(Boolean);
-
-  return window.RipCityUI.text(parts.join(" · ") || "Completed");
+  return window.RipCityUI.text(parts.join(' · ') || (log.completed ? 'Completed' : 'No result entered'));
 }
 
 async function loadHabitLogsForAttention(memberProfileIds, todayKey) {

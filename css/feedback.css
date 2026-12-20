@@ -11,7 +11,7 @@
   border-radius:12px; background:var(--surface,#171719); color:var(--text,#f7f7f7);
   box-shadow:0 6px 24px #0003; pointer-events:auto; font-size:14px; line-height:1.45;
 }
-#app-error-notices .app-error-notice > span { min-width:0; overflow-wrap:anywhere; }
+#app-error-notices .app-error-notice > span { min-width:0; overflow-wrap:anywhere; white-space:pre-line; }
 #app-error-notices .app-error-close {
   display:grid; place-items:center; flex:0 0 44px; width:44px; min-height:44px; padding:0;
   border:1px solid var(--border,#555); border-radius:8px; background:var(--surface-2,#202124);

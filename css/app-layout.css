@@ -86,3 +86,184 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
 .message-dismiss-btn { flex:0 0 36px; display:inline-grid; place-items:center; width:36px; min-height:36px; padding:0; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; font-size:24px; cursor:pointer; }
 .message-dismiss-btn:focus-visible { outline:2px solid var(--facility-primary); outline-offset:2px; }
 @media(pointer:coarse) { .message-dismiss-btn { flex-basis:44px; width:44px; min-height:44px; } }
+
+/* Desktop workout content must remain reachable when a window becomes shorter. */
+@media (min-width: 701px) {
+  body.auth-body.workout-session-body.session-logging-mode {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  body.auth-body.workout-session-body.session-logging-mode > main.app-shell {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .workout-session-body.session-logging-mode :is(.dashboard-grid, .workout-session-panel, .workout-session-container, .session-step-shell, .session-step-list, .session-step-card.active, .session-current-exercise, .session-exercise-card, .set-log-list, .set-log-row) {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+  }
+  .workout-session-body.session-logging-mode .session-step-shell { grid-template-rows: auto auto auto; }
+  .workout-session-body.session-logging-mode .session-step-card.active { grid-template-rows: auto auto; overflow: visible; }
+  .workout-session-body .session-checklist-block { min-width: 0; overflow-wrap: anywhere; }
+}
+
+/* Keep navigation and preview as separate buttons inside each visual block card. */
+.workout-session-body .session-block-nav-item { position: relative; flex: 0 0 148px; width: 148px; min-width: 0; }
+.workout-session-body .session-block-nav-item > .session-block-nav { height: 100%; }
+.workout-session-body .session-block-nav-item > .session-block-nav > span:first-child { padding-right: 24px; }
+.workout-session-body .session-block-tab-preview { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.workout-session-body .session-block-tab-preview:hover { background: var(--surface); }
+.workout-session-body .session-block-tab-preview:focus-visible { outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .workout-session-body .session-block-nav-item { flex-basis: 120px; width: 120px; }
+}
+
+/* Logging keeps secondary actions together and prioritizes the result fields. */
+.workout-session-body .set-log-secondary-actions { position: relative; border-top: 1px solid var(--border); padding-top: 8px; }
+.workout-session-body .set-log-secondary-actions > .session-history-button { position: absolute; top: 8px; right: 0; width: auto; min-height: 44px; padding: 6px 12px; font-size: 13px; }
+.workout-session-body .set-log-secondary-actions > .set-log-optional { border: 0; padding-top: 0; }
+.workout-session-body .set-log-secondary-actions > .set-log-optional > summary { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 88px 10px 0; }
+.workout-session-body .session-exercise-description { min-width: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.workout-session-body .session-exercise-description > summary { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; cursor: pointer; list-style: none; }
+.workout-session-body .session-exercise-description > summary::-webkit-details-marker { display: none; }
+.workout-session-body .session-description-copy { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workout-session-body .session-description-more, .workout-session-body .session-description-less { flex-shrink: 0; text-decoration: underline; }
+.workout-session-body .session-description-less { display: none; }
+.workout-session-body .session-exercise-description[open] .session-description-copy { white-space: normal; overflow: visible; }
+.workout-session-body .session-exercise-description[open] .session-description-more { display: none; }
+.workout-session-body .session-exercise-description[open] .session-description-less { display: inline; }
+.workout-session-body.session-logging-mode .session-step-topbar { min-height: 0; padding: 7px 10px; gap: 10px; }
+.workout-session-body.session-logging-mode .session-step-topbar h3 { margin: 2px 0 0; }
+.workout-session-body.session-logging-mode .session-block-nav { padding: 7px 10px; min-height: 66px; }
+.workout-session-body.session-logging-mode .session-block-nav strong { margin: 2px 0; padding-right: 28px; font-size: 15px; }
+.workout-session-body.session-logging-mode .session-block-nav small { font-size: 10px; }
+.workout-session-body.session-logging-mode .set-log-title strong { font-size: 17px; }
+@media(max-width:700px) {
+  body.auth-body.workout-session-body.session-logging-mode > main.app-shell > .h2k-header { padding: 4px 2px; margin-bottom: 6px; min-height: 0; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand { gap: 8px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand img { width: 30px; height: 30px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand h1 { font-size: 18px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand p { font-size: 11px; }
+  .workout-session-body.session-logging-mode .session-step-topbar { padding: 5px 7px; }
+  .workout-session-body.session-logging-mode .session-block-nav { min-height: 60px; padding: 6px 8px; }
+  .workout-session-body.session-logging-mode .session-block-nav strong { font-size: 13px; }
+  .workout-session-body.session-logging-mode .session-exercise-description { font-size: 12px; }
+  .workout-session-body.session-logging-mode .session-exercise-description > summary { min-height: 40px; }
+}
+
+/* Account actions are wrapped by coach-nav.js; match nested logout buttons too. */
+@media(max-width:1040px) {
+  .app-shell > .h2k-header:has([data-coach-nav]) { gap: 10px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) > .auth-brand { min-width: 0; flex: 1 1 auto; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand > div { min-width: 0; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .coach-header-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .coach-session-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) :is(.coach-session-actions > button, .coach-session-actions > a, .coach-nav-toggle) { flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 10px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+}
+@media(max-width:430px) {
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand { gap: 7px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand h1 { font-size: 18px; }
+  .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand img { width: 34px; height: 34px; flex-shrink: 0; }
+}
+
+.programming-mobile-date, .programming-mobile-day { display: none; }
+@media(max-width:700px) {
+  .programming-calendar-scroll { overflow-x: visible; }
+  .programming-calendar-weekdays, .programming-calendar-grid { width: 100%; min-width: 0; gap: 3px; }
+  .programming-calendar-weekdays { font-size: 10px; letter-spacing: 0; }
+  .programming-calendar-grid .programming-calendar-day { min-height: 48px; border-radius: 7px; }
+  .programming-calendar-grid .programming-calendar-day > header { display: block; padding: 0; }
+  .programming-calendar-grid .programming-calendar-day > header > :not(.programming-mobile-date),
+  .programming-calendar-grid .programming-calendar-day-workouts { display: none; }
+  .programming-calendar-grid .programming-mobile-date { display: grid; align-content: center; justify-items: center; gap: 1px; width: 100%; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; }
+  .programming-calendar-grid .programming-mobile-date[aria-pressed="true"] { background: var(--surface-2); outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: -2px; }
+  .programming-mobile-date small { font-size: 9px; line-height: 1; color: var(--facility-primary, #8ec5ff); }
+  .programming-mobile-day { display: block; margin-top: 14px; min-width: 0; }
+  .programming-mobile-day:empty { display: none; }
+  .programming-mobile-day > h4 { margin: 0 0 8px; font-size: 15px; }
+  .programming-mobile-workouts { display: grid; gap: 8px; }
+  .programming-mobile-workouts .programming-calendar-workout > button { min-height: 44px; }
+  .programming-mobile-workouts .programming-calendar-workout strong { display: block; overflow: visible; white-space: normal; }
+}
+
+@media(max-width:700px) {
+  .programming-mobile-day > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .programming-mobile-day > header > h4 { margin: 0; font-size: 15px; }
+  .programming-mobile-day > header > button { width: auto; min-height: 44px; }
+}
+
+.calendar-workout-preview-dialog { width: min(480px, calc(100vw - 24px)); max-width: none; max-height: min(76dvh, 720px); margin: auto; padding: 16px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 16px 64px #0008; }
+.calendar-workout-preview-dialog::backdrop { background: #0009; }
+.calendar-preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.calendar-preview-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.calendar-preview-heading h3 { margin: 3px 0 6px; font-size: 21px; }
+.calendar-preview-heading p { margin: 0; font-size: 12px; color: var(--muted); }
+.calendar-preview-heading > button { flex-shrink: 0; width: auto; min-height: 44px; padding: 6px 10px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription { margin-top: 12px; padding-top: 0; border: 0; }
+.calendar-workout-preview-dialog .calendar-workout-prescription details { margin: 8px 0; padding: 9px 11px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription summary { min-height: 32px; font-size: 14px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription summary small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.calendar-workout-preview-dialog .calendar-workout-prescription ul { margin: 8px 0 0; padding-left: 18px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li { margin: 9px 0; font-size: 13px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li > span { font-size: 12px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+body.has-calendar-workout-preview { overflow: hidden; }
+/* One contextual selection toolbar; month-wide actions stay with the month. */
+.programming-calendar-summary { padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; gap: 12px; }
+.programming-calendar-summary > button { flex-shrink: 0; width: auto; min-height: 44px; padding: 8px 12px; font-size: 13px; }
+.programming-calendar-summary h4 { margin: 0; font-size: 25px; }
+.programming-calendar-summary p:not(.eyebrow) { margin: 5px 0 0; font-size: 13px; }
+.programming-workout-actions.programming-selection-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 14px; padding: 12px; margin: 12px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.programming-workout-actions.programming-selection-toolbar.hidden { display: none; }
+.programming-selection-info { min-width: 0; }
+.programming-selection-toolbar .programming-selection-info h4 { margin: 0; font: 700 15px/1.35 Inter, sans-serif; text-transform: none; overflow-wrap: anywhere; }
+.programming-selection-toolbar .programming-selection-info p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+.programming-selection-info p:empty, .programming-selection-reason:empty { display: none; }
+.programming-selection-toolbar .programming-workout-action-buttons { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+.programming-selection-toolbar .programming-workout-action-buttons > :is(button, details) { width: auto; margin: 0; flex: 0 0 auto; }
+.programming-selection-toolbar .programming-workout-action-buttons > button { min-height: 44px; padding: 8px 12px; font-size: 13px; }
+.programming-selection-toolbar .programming-icon-button { display: grid; place-items: center; box-sizing: border-box; width: 44px !important; height: 44px; min-height: 44px; padding: 0 !important; font-size: 23px; line-height: 1; }
+.programming-icon-button svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.programming-selection-toolbar .programming-selection-reason { grid-column: 1 / -1; margin: 0; max-width: none; font-size: 12px; line-height: 1.4; color: var(--muted); }
+@media(max-width:700px) {
+  .programming-calendar-summary { flex-direction: row; align-items: center; }
+  .programming-workout-actions.programming-selection-toolbar { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .programming-selection-toolbar .programming-workout-action-buttons { justify-content: flex-end; }
+}
+
+
+/* Each calendar card owns its preview/edit controls and a non-overlapping selection column. */
+.programming-calendar-workout .programming-card-heading { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 6px; padding: 7px 8px 2px; }
+.programming-calendar-workout .programming-card-heading.has-selection { grid-template-columns: 22px minmax(0, 1fr); }
+.programming-card-heading .programming-calendar-select { position: static; z-index: auto; min-height: 36px; width: 22px; margin: 0; padding: 0; }
+.programming-card-heading .programming-calendar-select input { width: 17px; height: 17px; margin: 0; }
+.programming-calendar-workout .programming-card-title { display: block; width: 100%; min-width: 0; min-height: 36px; padding: 3px 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: default; }
+.programming-calendar-workout .programming-card-title strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-size: 13px; line-height: 1.35; }
+.programming-calendar-workout .programming-card-source { display: block; padding: 0 8px 4px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.programming-calendar-workout.is-inherited { border-style: solid; }
+.programming-card-tools { display: flex; align-items: center; justify-content: flex-end; gap: 3px; padding: 0 5px 5px; }
+.programming-card-tools .programming-calendar-card-icon { display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.programming-calendar-card-icon svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.programming-card-tools .programming-calendar-card-icon:hover { color: var(--text); border-color: var(--border); background: var(--surface-2); }
+.programming-card-tools .programming-calendar-card-icon:focus-visible, .programming-card-title:focus-visible { outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: -2px; }
+@media(max-width:700px) {
+  .programming-mobile-workouts .programming-calendar-card-icon { width: 44px; height: 44px; min-height: 44px; }
+  .programming-mobile-workouts .programming-card-title { min-height: 44px; }
+  .programming-mobile-workouts .programming-card-title strong { font-size: 14px; }
+  .programming-mobile-workouts .programming-calendar-select { min-height: 44px; }
+}
+
+.calendar-unassign-dialog { width: min(400px, calc(100vw - 28px)); padding: 20px; }
+.calendar-unassign-dialog h3 { margin: 0 0 10px; font: 700 19px/1.3 Inter, sans-serif; }
+.calendar-unassign-dialog > p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.calendar-unassign-dialog details { margin: 0 0 18px; font-size: 12px; }
+.calendar-unassign-dialog summary { min-height: 32px; cursor: pointer; color: var(--muted); }
+.calendar-unassign-dialog li { margin: 8px 0; overflow-wrap: anywhere; }
+.calendar-unassign-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.calendar-unassign-buttons > button { width: auto; min-height: 44px; padding: 8px 16px; font-size: 14px; }
+body.has-calendar-unassign-confirmation { overflow: hidden; }

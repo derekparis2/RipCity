@@ -13,7 +13,7 @@ const context=vm.createContext({
  requireCoachOrAdmin:async()=>({membership:{facility_id:'facility'}}),showWorkoutMessage:(...args)=>messages.push(args),
  loadGroups:async()=>[],loadAssignableMembers:async()=>[],loadAssignableGroupMemberships:async()=>[],
  getProgrammingPreferences:()=>({}),renderProgrammingScopeOptions(){},loadRecentWorkouts:async()=>{},loadWorkoutPrograms:async()=>{},
- db:{from(table){query={table,filters:[]};return {select(){return this;},eq(key,value){query.filters.push([key,value]);return this;},order:async()=>fail?{error:{message:'Library unavailable'}}:{data:templates}};}}
+ db:{from(table){query={table,filters:[]};return {select(){return this;},eq(key,value){query.filters.push([key,value]);return this;},order(){return this;},range:async()=>fail?{error:{message:'Library unavailable'}}:{data:templates}};}}
 });
 vm.runInContext(fs.readFileSync('js/coach/workouts/exercise-library.js','utf8'),context);
 vm.runInContext(fs.readFileSync('js/coach/workouts/programming-page.js','utf8'),context);

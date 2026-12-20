@@ -399,3 +399,58 @@ Update (2026-11-17): Workout Planner and reusable programs are merged into
 application and live smoke tests. Sam continues strength-max work. The active
 facility-platform branch is now being integrated and reviewed for facility
 editing and new-facility onboarding, followed by staging verification.
+
+
+## Future Review — Privacy, Accessibility And Platform Terms
+
+- **Status:** Later — recorded December 19, 2026 at Derek's request; scope the review in a separate branch. No legal-page, consent or application behavior changes in the current workout PR.
+- **Suggested branch:** `derek/privacy-accessibility-review`
+- **Purpose:** Review the actual product and data flows against the supplied 20-point checklist. The checklist is a review aid, not proof of legal compliance or a guarantee against claims. Applicability depends on the operator, users, geography, data and billing model.
+
+### Initial repository findings (not a completed audit)
+
+- `privacy.html`, `terms.html` and `legal-consent.html` already exist. Their existence alone does not establish that the text is complete or current.
+- The privacy/terms copy still describes a Rip City App beta maintained for Rip City Academy, while the product now has OneBetter branding and multiple facilities. Review the operator/business identity, facility responsibilities, contact details and applicable agreements.
+- Current privacy text identifies Supabase/Netlify; separately inventory Gemini/Google AI processing and ensure disclosures reflect the actual AI deployment/tier and restrictions on member information in prompts.
+- The policy says accounts are 13+ with parental permission for under-18 users. Verify actual participant ages and coach-created/imported records, not only the signup checkbox. An age-group label alone is not evidence of an under-13 account or a compliance finding.
+- Google Fonts requests are visible in page source. The limited scan did not establish a complete analytics/cookie/embed inventory; do not treat unsearched services or tracking as absent.
+
+### Map of all 20 screenshot items
+
+| Item | OneBetter follow-up | Initial priority |
+| --- | --- | --- |
+| 1. Privacy policy | Review current text against actual data, AI/vendors, facilities, retention, exports/deletion and user requests. | High |
+| 2. Terms and conditions | Update operator/platform/facility roles and review training/AI scope, accounts and responsibilities with qualified legal review. | High |
+| 3. Cookie policy | Inventory cookies, local/session storage, authentication, tracking and third-party requests; describe actual use. | Review |
+| 4. Cookie consent | Determine requirements for actual purposes and user locations; implement controls only where applicable, including withdrawal and pre-consent behavior. Do not add a decorative banner by default. | Conditional |
+| 5. Refund policy | Establish who charges whom and for what; review refund/cancellation/subscription terms when that billing model is defined. | Conditional on billing |
+| 6. Form consent | Audit signup, legal versions/acceptance evidence, minors/guardian flow and any separate marketing choices. Do not bundle optional consent into necessary account actions. | High |
+| 7. Necessary data only | Inventory collected fields and access; minimize personal/member information, particularly injury/health details and AI prompts. Verify real deletion/export procedures. | High |
+| 8. Analytics tracking | Find all telemetry/error-reporting/analytics, purposes, identifiers, retention and opt-outs/consent where applicable. | Review |
+| 9. Third-party embeds | Inventory videos/fonts/CDNs/widgets, when requests occur and disclosures/controls; verify only authorized exercise-demo URLs. | Review |
+| 10. Accessibility | Audit key coach/member/owner flows with keyboard, screen reader, zoom/reflow and real phones. | High |
+| 11. Alt text | Check informative images, decorative images, facility logos and uploaded content. | Accessibility package |
+| 12. Color contrast | Check text, muted labels, focus indicators, errors, disabled/prefilled states and group colors; retain non-color meanings. | Accessibility package |
+| 13. Keyboard-friendly forms | Check tab order, labels, validation, focus, custom exercise pickers and every modal including Escape/focus return. | Accessibility package |
+| 14. Clear button labels | Check icon accessible names, destructive confirmations, save/assign/copy scope and consistent terminology. | Accessibility package |
+| 15. Fake reviews | If testimonials/ratings are displayed, verify authenticity, permission and disclosures. Do not assume current marketing has fake reviews. | Conditional on content |
+| 16. Unsupported claims | Review public copy and AI/training claims; avoid guarantees of outcomes, injury prevention or legal/security compliance without evidence. | Review |
+| 17. Business details | Confirm the actual operator, support/privacy contact and required business information; align OneBetter and facility identities. | High |
+| 18. Image copyright | Inventory rights/licenses for facility logos, photos, icons, fonts, demo media and future user uploads. | Review |
+| 19. Applicable local laws | Determine actual business/user locations and age/data/billing facts, then obtain jurisdiction-specific advice. No blanket GDPR/CCPA/COPPA/HIPAA applicability claim. | Needs facts/legal review |
+| 20. Other legal risks | Include minors, fitness participation/waivers, facility contracts, AI handling, data incidents and member access/deletion; distinguish policies from technical enforcement. | Needs scoped review |
+
+### Suggested implementation order for that future branch
+
+1. Establish operator, user-age/geography and billing facts; inventory data/vendors/storage and identify specific gaps.
+2. Prioritize minors/guardian handling, data minimization/deletion and AI/vendor disclosures; review platform/facility contracts and policy wording.
+3. Audit and fix accessibility in real workflows, including newly added dialogs, calendar card icons and forms.
+4. Implement cookie/analytics controls and commercial policies only as supported by the inventory and applicable requirements.
+5. Verify actual behavior and document evidence; route legal judgments and final wording to qualified review rather than declaring compliance from a checklist.
+
+**Completion evidence:** A documented data/vendor inventory; reviewed current policies and versioned acceptance flows; tested retention/export/deletion behavior; a prioritized accessibility audit with fixes verified by keyboard/screen-reader/phone checks; documented content/media permissions; and explicit records of which location/billing requirements apply. No production data changes during review without a separate concrete plan.
+
+**Primary references for the later review:**
+- [FTC COPPA guidance](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions) — determine child-data applicability from actual users and service operation.
+- [W3C accessibility checks](https://www.w3.org/WAI/test-evaluate/preliminary/) and [form labels](https://www.w3.org/WAI/tutorials/forms/labels/) — practical checks for accessible interactions.
+- [ICO cookie guidance](https://ico.org.uk/media2/for-organisations/guide-to-pecr/guidance-on-the-use-of-cookies-and-similar-technologies-1-0.pdf) — UK-specific reference; do not apply it to every user/location without scoping and rechecking current rules.

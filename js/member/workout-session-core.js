@@ -211,6 +211,7 @@ async function loadWorkoutAssignment(assignmentId) {
       target_type,
       target_group_id,
       target_member_profile_id,
+      workout_assignment_exclusions(member_profile_id),
       target_facility_id,
       workout:workouts (
         id,
@@ -223,9 +224,12 @@ async function loadWorkoutAssignment(assignmentId) {
         workout_blocks (
           id,
           name,
+          completion_mode,
+          checklist_rounds,
           block_order,
           workout_exercises (
             id,
+            exercise_template_id,
             name,
             description,
             tempo,
@@ -258,13 +262,14 @@ async function userCanAccessAssignment(assignment) {
   return window.RipCityWorkoutData.isAssignmentVisibleToMember(assignment, {
     facilityId: workoutSessionAccess.membership.facility_id,
     memberProfileId: workoutMemberProfile.id,
-    groupIds
+    groupIds,
+    includeExcluded: true
   });
 }
 
 async function loadExistingSetLogs(assignmentId) {
   const { data, error } = await db
-    .from("exercise_set_logs")
+    .from("workout_activity_logs")
     .select("*")
     .eq("workout_assignment_id", assignmentId)
     .eq("member_profile_id", workoutMemberProfile.id);

@@ -7,6 +7,9 @@ const context = {
   document: { addEventListener() {} },
   window: {
     RipCityWorkoutData: {
+      isAssignmentExcludedForMember(assignment, memberId) {
+        return (assignment.workout_assignment_exclusions || []).some(row => row.member_profile_id === memberId);
+      },
       formatDateLabel(value) {
         return value;
       },

@@ -330,7 +330,9 @@ function renderWorkoutPrograms() {
     targetType?.addEventListener("change", () => {
       card.querySelector("[data-program-target-label]").textContent = targetType.value === "group" ? "Group" : "Member";
       targetId.innerHTML = getProgramTargetOptions(targetType.value);
+      renderProgramLaunchPreview(programId, card);
     });
+    targetId?.addEventListener('change', () => renderProgramLaunchPreview(programId, card));
     card.querySelector("[data-launch-program]")?.addEventListener("click", event => launchWorkoutProgram(programId, card, event.currentTarget));
   });
 }
@@ -406,6 +408,9 @@ function renderProgramLaunchPreview(programId, card) {
   if (!container) return;
   const schedule = getProgramLaunchSchedule(workoutProgramItems.filter(item => item.program_id === programId), card.querySelector("[data-program-start-date]")?.value);
   if (!schedule.length) { container.textContent = "Choose a starting week to preview the schedule."; return; }
+  let availability = card.querySelector('[data-program-availability]');
+  if (!availability) { availability = document.createElement('div'); availability.dataset.programAvailability = ''; container.before(availability); }
+  if (typeof renderAssignmentAvailability === 'function') renderAssignmentAvailability(availability, {type:card.querySelector('[data-program-target-type]').value, ids:[card.querySelector('[data-program-target-id]').value], dateInput:card.querySelector('[data-program-start-date]'), plannedDates:schedule.map(item=>item.assigned_date)});
   const weeks = [...new Set(schedule.map(item => item.week_number))];
   container.innerHTML = `<p><strong>First workout: ${window.RipCityUI.text(formatDisplayDate(schedule[0].assigned_date))}</strong></p>${weeks.map((week, weekIndex) => `<details ${weekIndex === 0 ? "open" : ""}><summary>Week ${Number(week)}</summary><div class="program-launch-week">${PROGRAM_DAY_NAMES.map((day, index) => {
     const workouts = schedule.filter(item => item.week_number === week && Number(item.day_of_week) === index + 1);
