@@ -170,3 +170,29 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
   .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand h1 { font-size: 18px; }
   .app-shell > .h2k-header:has([data-coach-nav]) .auth-brand img { width: 34px; height: 34px; flex-shrink: 0; }
 }
+
+.programming-mobile-date, .programming-mobile-day { display: none; }
+@media(max-width:700px) {
+  .programming-calendar-scroll { overflow-x: visible; }
+  .programming-calendar-weekdays, .programming-calendar-grid { width: 100%; min-width: 0; gap: 3px; }
+  .programming-calendar-weekdays { font-size: 10px; letter-spacing: 0; }
+  .programming-calendar-grid .programming-calendar-day { min-height: 48px; border-radius: 7px; }
+  .programming-calendar-grid .programming-calendar-day > header { display: block; padding: 0; }
+  .programming-calendar-grid .programming-calendar-day > header > :not(.programming-mobile-date),
+  .programming-calendar-grid .programming-calendar-day-workouts { display: none; }
+  .programming-calendar-grid .programming-mobile-date { display: grid; align-content: center; justify-items: center; gap: 1px; width: 100%; min-width: 0; min-height: 48px; padding: 4px 0; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; }
+  .programming-calendar-grid .programming-mobile-date[aria-pressed="true"] { background: var(--surface-2); outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: -2px; }
+  .programming-mobile-date small { font-size: 9px; line-height: 1; color: var(--facility-primary, #8ec5ff); }
+  .programming-mobile-day { display: block; margin-top: 14px; min-width: 0; }
+  .programming-mobile-day:empty { display: none; }
+  .programming-mobile-day > h4 { margin: 0 0 8px; font-size: 15px; }
+  .programming-mobile-workouts { display: grid; gap: 8px; }
+  .programming-mobile-workouts .programming-calendar-workout > button { min-height: 44px; }
+  .programming-mobile-workouts .programming-calendar-workout strong { display: block; overflow: visible; white-space: normal; }
+}
+
+@media(max-width:700px) {
+  .programming-mobile-day > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .programming-mobile-day > header > h4 { margin: 0; font-size: 15px; }
+  .programming-mobile-day > header > button { width: auto; min-height: 44px; }
+}

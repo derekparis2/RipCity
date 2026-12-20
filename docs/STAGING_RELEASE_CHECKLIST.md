@@ -1,3 +1,10 @@
+## Phone workout planner — December 19, 2026
+
+- Phone month grid fits the screen instead of keeping the 980px desktop width. Dates show workout counts; tap a date for full workout titles and selection/action controls below.
+- Selected-day actions retain preview, bulk selection/unassignment and Copy week. Desktop keeps its full month layout.
+- Verify on phone: month arrows, adjacent-month dates, occupied/empty dates, changing group/member, selecting workouts across dates, copy/unassign and opening workout prescriptions. No horizontal scrolling should be required for the month grid.
+- 69 automated test files pass; real phone preview review remains pending. No migration.
+
 ## Compact member logging — December 19, 2026
 
 - History now sits beside Add difficulty or a note as a separate button (opening history must not toggle the optional fields).

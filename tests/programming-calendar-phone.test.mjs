@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const node=()=>({innerHTML:'',textContent:'',disabled:false,querySelectorAll(){return [];}});
+const nodes=new Map(['programming-calendar-grid','programming-mobile-day','programming-month-label','programming-calendar-description','copy-programming-month'].map(id=>[id,node()]));
+nodes.set('programming-scope-type',{value:'group'});nodes.set('programming-scope-id',{value:'g',selectedOptions:[{textContent:'Group'}]});
+const context=vm.createContext({document:{getElementById:id=>nodes.get(id),querySelectorAll:()=>[],querySelector:()=>null},window:{RipCityUI:{text:v=>String(v),attr:v=>String(v)}} , formatDisplayDate:v=>v});
+vm.runInContext(fs.readFileSync('js/coach/workouts/programming-calendar.js','utf8'),context);
+vm.runInContext(`let availableGroups=[{id:'g',name:'Group'}];let availableGroupMemberships=[];let workoutCoachAccess={profile:{id:'coach'}};let recentWorkoutRows=[{id:'w',title:'Strength',created_by:'coach',workout_assignments:[{id:'a',target_type:'group',target_group_id:'g',assigned_date:'2026-12-21'}]}];programmingMonth=new Date(2026,11,1);refreshProgrammingActionStates=async()=>{};programmingSelectedDate='2026-12-21';`,context);
+context.renderProgrammingCalendar();
+const grid=nodes.get('programming-calendar-grid'),agenda=nodes.get('programming-mobile-day');
+assert.match(grid.innerHTML,/data-programming-date="2026-12-21" aria-pressed="true"/);
+assert.match(grid.innerHTML,/2026-12-21: 1 workout/,'mobile date announces workload');
+assert.match(agenda.innerHTML,/2026-12-21/);assert.match(agenda.innerHTML,/Strength/);assert.match(agenda.innerHTML,/data-calendar-assignment="a"/,'bulk selection available below compact month');assert.match(agenda.innerHTML,/data-copy-calendar-week="2026-12-21"/);
+vm.runInContext("programmingSelectedDate='2026-12-22'",context);context.renderProgrammingCalendar();assert.match(agenda.innerHTML,/No workouts on this date/);
+const dates=context.getProgrammingMonthDates();assert.equal(context.chooseProgrammingCalendarDate(dates,'2026-11-20','2026-12-19'),'2026-12-19');assert.equal(context.chooseProgrammingCalendarDate(dates,'2026-11-20','2027-01-19'),'2026-12-01');
+nodes.get('programming-scope-id').value='';context.renderProgrammingCalendar();assert.equal(agenda.innerHTML,'','changing to empty roster clears stale day workouts');
+console.log('Phone planner: compact dates, selected-day workouts/actions, empty states and month transitions passed.');

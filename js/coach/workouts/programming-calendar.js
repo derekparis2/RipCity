@@ -6,6 +6,7 @@
 // selectable for copying so inherited work is never duplicated accidentally.
 
 let programmingMonth = getProgrammingMonthStart(new Date());
+let programmingSelectedDate = "";
 let selectedProgrammingAssignmentIds = new Set();
 let programmingCopySourceStart = null;
 let programmingCopyDestinations = [];
@@ -276,54 +277,8 @@ async function refreshProgrammingActionStates(assignments) {
   }
 }
 
-function renderProgrammingCalendar() {
-  const grid = document.getElementById("programming-calendar-grid");
-  const monthLabel = document.getElementById("programming-month-label");
-  const description = document.getElementById("programming-calendar-description");
-  const copyMonth = document.getElementById("copy-programming-month");
-  if (!grid || !monthLabel || !description || !copyMonth) return;
-
-  const type = document.getElementById("programming-scope-type")?.value || "group";
-  const scopeSelect = document.getElementById("programming-scope-id");
-  const scopeId = scopeSelect?.value || "";
-  const scopeName = scopeSelect?.selectedOptions?.[0]?.textContent || "";
-  monthLabel.textContent = programmingMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-
-  if (!scopeId) {
-    description.textContent = `Choose a ${type} to view its schedule.`;
-    copyMonth.disabled = true;
-    grid.innerHTML = `<div class="empty-state">No schedule is available yet.</div>`;
-    updateProgrammingSelectionActions();
-    return;
-  }
-
-  const assignments = getProgrammingAssignments();
-  void refreshProgrammingActionStates(assignments);
-  const visibleAssignments = getVisibleMonthAssignments(assignments);
-  const copyableMonthAssignments = getCopyableAssignments(visibleAssignments);
-  const validAssignmentIds = new Set(getSelectableProgrammingAssignments(assignments).map(row => row.assignment.id));
-  selectedProgrammingAssignmentIds = new Set([...selectedProgrammingAssignmentIds].filter(id => validAssignmentIds.has(id)));
-  description.textContent = `${scopeName} · ${visibleAssignments.length} workout${visibleAssignments.length === 1 ? "" : "s"} this month`;
-  copyMonth.disabled = copyableMonthAssignments.length === 0;
-
-  const dates = getProgrammingMonthDates();
-  grid.innerHTML = dates.map((date, index) => {
-    const dateKey = formatProgrammingIsoDate(date);
-    const dayAssignments = assignments.filter(row => row.assignment.assigned_date === dateKey);
-    const isToday = dateKey === formatProgrammingIsoDate(new Date());
-    const isOutsideMonth = date.getMonth() !== programmingMonth.getMonth();
-    const weekEnd = addProgrammingDays(date, 6);
-    const weekCopyable = index % 7 === 0
-      ? getCopyableAssignments(assignments).filter(row => row.assignment.assigned_date >= dateKey && row.assignment.assigned_date <= formatProgrammingIsoDate(weekEnd))
-      : [];
-    return `
-      <article class="programming-calendar-day ${isToday ? "is-today" : ""} ${isOutsideMonth ? "is-outside-month" : ""}">
-        <header>
-          <strong>${date.getDate()}</strong>
-          ${index % 7 === 0 && weekCopyable.length ? `<button type="button" data-copy-calendar-week="${dateKey}" title="Copy this week">Copy week</button>` : ""}
-        </header>
-        <div class="programming-calendar-day-workouts">
-          ${dayAssignments.length ? dayAssignments.map(row => {
+function renderProgrammingCalendarWorkouts(rows) {
+  return rows.map(row => {
             const canManage = canManageProgrammingWorkout(row);
             const ownershipClass = !row.isDirect
               ? "is-inherited"
@@ -347,27 +302,110 @@ function renderProgrammingCalendar() {
               </button>
             </article>
           `;
-          }).join("") : `<span class="programming-calendar-empty-day">No workout</span>`}
+          }).join("");
+}
+
+function chooseProgrammingCalendarDate(dates, currentDate, today) {
+  const monthPrefix = formatProgrammingIsoDate(programmingMonth).slice(0, 7);
+  if (currentDate.startsWith(monthPrefix) && dates.some(date => formatProgrammingIsoDate(date) === currentDate)) return currentDate;
+  return dates.some(date => formatProgrammingIsoDate(date) === today && today.startsWith(monthPrefix))
+    ? today : monthPrefix + '-01';
+}
+
+function renderProgrammingCalendar() {
+  const grid = document.getElementById("programming-calendar-grid");
+  const monthLabel = document.getElementById("programming-month-label");
+  const description = document.getElementById("programming-calendar-description");
+  const copyMonth = document.getElementById("copy-programming-month");
+  if (!grid || !monthLabel || !description || !copyMonth) return;
+
+  const type = document.getElementById("programming-scope-type")?.value || "group";
+  const scopeSelect = document.getElementById("programming-scope-id");
+  const scopeId = scopeSelect?.value || "";
+  const scopeName = scopeSelect?.selectedOptions?.[0]?.textContent || "";
+  monthLabel.textContent = programmingMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  if (!scopeId) {
+    description.textContent = `Choose a ${type} to view its schedule.`;
+    copyMonth.disabled = true;
+    grid.innerHTML = `<div class="empty-state">No schedule is available yet.</div>`;
+    const agenda = document.getElementById("programming-mobile-day");
+    if (agenda) agenda.innerHTML = "";
+    updateProgrammingSelectionActions();
+    return;
+  }
+
+  const assignments = getProgrammingAssignments();
+  void refreshProgrammingActionStates(assignments);
+  const visibleAssignments = getVisibleMonthAssignments(assignments);
+  const copyableMonthAssignments = getCopyableAssignments(visibleAssignments);
+  const validAssignmentIds = new Set(getSelectableProgrammingAssignments(assignments).map(row => row.assignment.id));
+  selectedProgrammingAssignmentIds = new Set([...selectedProgrammingAssignmentIds].filter(id => validAssignmentIds.has(id)));
+  description.textContent = `${scopeName} · ${visibleAssignments.length} workout${visibleAssignments.length === 1 ? "" : "s"} this month`;
+  copyMonth.disabled = copyableMonthAssignments.length === 0;
+
+  const dates = getProgrammingMonthDates();
+  programmingSelectedDate = chooseProgrammingCalendarDate(dates, programmingSelectedDate, formatProgrammingIsoDate(new Date()));
+  grid.innerHTML = dates.map((date, index) => {
+    const dateKey = formatProgrammingIsoDate(date);
+    const dayAssignments = assignments.filter(row => row.assignment.assigned_date === dateKey);
+    const isToday = dateKey === formatProgrammingIsoDate(new Date());
+    const isOutsideMonth = date.getMonth() !== programmingMonth.getMonth();
+    const weekEnd = addProgrammingDays(date, 6);
+    const weekCopyable = index % 7 === 0
+      ? getCopyableAssignments(assignments).filter(row => row.assignment.assigned_date >= dateKey && row.assignment.assigned_date <= formatProgrammingIsoDate(weekEnd))
+      : [];
+    return `
+      <article class="programming-calendar-day ${isToday ? "is-today" : ""} ${isOutsideMonth ? "is-outside-month" : ""}">
+        <header>
+          <button class="programming-mobile-date" type="button" data-programming-date="${dateKey}" aria-pressed="${dateKey === programmingSelectedDate}" aria-label="${window.RipCityUI.attr(`${formatDisplayDate(dateKey)}: ${dayAssignments.length} workout${dayAssignments.length === 1 ? '' : 's'}`)}"><span>${date.getDate()}</span>${dayAssignments.length ? `<small>${dayAssignments.length}</small>` : ''}</button>
+          <strong>${date.getDate()}</strong>
+          ${index % 7 === 0 && weekCopyable.length ? `<button type="button" data-copy-calendar-week="${dateKey}" title="Copy this week">Copy week</button>` : ""}
+        </header>
+        <div class="programming-calendar-day-workouts">
+          ${dayAssignments.length ? renderProgrammingCalendarWorkouts(dayAssignments) : `<span class="programming-calendar-empty-day">No workout</span>`}
         </div>
       </article>
     `;
   }).join("");
 
-  grid.querySelectorAll("[data-calendar-workout]").forEach(button => {
+  const agenda = document.getElementById("programming-mobile-day");
+  if (agenda) {
+    const selectedRows = assignments.filter(row => row.assignment.assigned_date === programmingSelectedDate);
+    const weekStart = getProgrammingWeekStart(parseProgrammingDate(programmingSelectedDate));
+    const weekKey = formatProgrammingIsoDate(weekStart);
+    const weekEnd = formatProgrammingIsoDate(addProgrammingDays(weekStart, 6));
+    const canCopyWeek = getCopyableAssignments(assignments).some(row => row.assignment.assigned_date >= weekKey && row.assignment.assigned_date <= weekEnd);
+    agenda.innerHTML = `<header><h4>${window.RipCityUI.text(formatDisplayDate(programmingSelectedDate))}</h4>${canCopyWeek ? `<button class="outline-btn small-inline-btn" type="button" data-copy-calendar-week="${weekKey}">Copy week</button>` : ''}</header><div class="programming-mobile-workouts">${selectedRows.length ? renderProgrammingCalendarWorkouts(selectedRows) : '<p>No workouts on this date.</p>'}</div>`;
+  }
+  grid.querySelectorAll('[data-programming-date]').forEach(button => {
+    button.addEventListener('click', () => {
+      programmingSelectedDate = button.dataset.programmingDate;
+      if (!programmingSelectedDate.startsWith(formatProgrammingIsoDate(programmingMonth).slice(0, 7))) programmingMonth = getProgrammingMonthStart(parseProgrammingDate(programmingSelectedDate));
+      renderProgrammingCalendar();
+      document.querySelector(`[data-programming-date="${programmingSelectedDate}"]`)?.focus({ preventScroll: true });
+    });
+  });
+  const calendarRoots = [grid, agenda].filter(Boolean);
+  calendarRoots.flatMap(root => [...root.querySelectorAll("[data-calendar-workout]")]).forEach(button => {
     button.addEventListener("click", () => {
       activeProgrammingWorkoutRow = getProgrammingAssignments().find(row => row.assignment.id === button.dataset.calendarWorkoutAssignment) || null;
       openProgrammingWorkoutActions();
     });
   });
-  grid.querySelectorAll("[data-calendar-assignment]").forEach(input => {
+  calendarRoots.flatMap(root => [...root.querySelectorAll("[data-calendar-assignment]")]).forEach(input => {
     input.addEventListener("change", () => {
       if (input.checked) selectedProgrammingAssignmentIds.add(input.dataset.calendarAssignment);
       else selectedProgrammingAssignmentIds.delete(input.dataset.calendarAssignment);
-      input.closest(".programming-calendar-workout")?.classList.toggle("is-selected", input.checked);
+      calendarRoots.forEach(root => root.querySelectorAll('[data-calendar-assignment]').forEach(other => {
+        if (other.dataset.calendarAssignment !== input.dataset.calendarAssignment) return;
+        other.checked = input.checked;
+        other.closest('.programming-calendar-workout')?.classList.toggle('is-selected', input.checked);
+      }));
       updateProgrammingSelectionActions();
     });
   });
-  grid.querySelectorAll("[data-copy-calendar-week]").forEach(button => {
+  calendarRoots.flatMap(root => [...root.querySelectorAll("[data-copy-calendar-week]")]).forEach(button => {
     button.addEventListener("click", () => prepareProgrammingWeekCopy(button.dataset.copyCalendarWeek));
   });
   updateProgrammingSelectionActions();
