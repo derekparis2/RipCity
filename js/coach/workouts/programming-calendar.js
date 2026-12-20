@@ -653,14 +653,13 @@ function openProgrammingWorkoutActions() {
   } else {
     reason.textContent = "Edit changes only this calendar occurrence. Unassign removes it from this date; Delete permanently removes the unused workout.";
   }
-  let preview = panel.querySelector('[data-calendar-prescription]');
-  if (!preview) { preview = document.createElement('div'); preview.dataset.calendarPrescription = ''; panel.append(preview); }
-  preview.innerHTML = renderCalendarWorkoutPrescription(row.workout);
   panel.classList.remove("hidden");
   panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function closeProgrammingWorkoutActions() {
+  const preview = document.getElementById('calendar-workout-preview');
+  if (preview?.open) preview.close();
   activeProgrammingWorkoutRow = null;
   document.getElementById("programming-workout-actions")?.classList.add("hidden");
 }
@@ -786,6 +785,7 @@ function initProgrammingCalendar() {
   document.getElementById("cancel-copy-programming")?.addEventListener("click", closeProgrammingCopy);
   document.getElementById("add-programming-destination")?.addEventListener("click", addProgrammingDestination);
   document.getElementById("confirm-copy-programming")?.addEventListener("click", copyProgrammingAssignments);
+  document.getElementById("preview-programming-workout")?.addEventListener("click", event => openCalendarWorkoutPreview(activeProgrammingWorkoutRow, event.currentTarget));
   document.getElementById("close-programming-workout-actions")?.addEventListener("click", closeProgrammingWorkoutActions);
   document.getElementById("edit-programming-workout")?.addEventListener("click", () => {
     if (!activeProgrammingWorkoutRow) return;
@@ -801,6 +801,38 @@ function initProgrammingCalendar() {
 }
 
 function renderCalendarWorkoutPrescription(workout) {
-  const text=window.RipCityUI.text;
-  return `<div class="calendar-workout-prescription"><p>${text(workout.description || '')}</p>${[...(workout.workout_blocks || [])].sort((a,b)=>a.block_order-b.block_order).map(block=>`<details open><summary>${text(block.name)}${block.completion_mode==='checklist'?` · Checklist · ${Number(block.checklist_rounds || 1)} rounds`:''}</summary><ul>${[...(block.workout_exercises || [])].sort((a,b)=>a.exercise_order-b.exercise_order).map(exercise=>`<li><strong>${text(exercise.name)}</strong><span>${block.completion_mode === 'checklist' ? '' : `${Number(exercise.sets || 1)} × `}${text(exercise.reps || 'Complete')}${exercise.is_unilateral?' each side':''}${exercise.tempo?` · Tempo ${text(exercise.tempo)}`:''}${exercise.rest_time?` · Rest ${text(exercise.rest_time)}`:''}</span>${exercise.coach_note?`<p>${text(exercise.coach_note)}</p>`:''}</li>`).join('')}</ul></details>`).join('')}</div>`;
+  const text = window.RipCityUI.text;
+  const blocks = [...(workout.workout_blocks || [])].sort((a,b) => a.block_order - b.block_order);
+  return `<div class="calendar-workout-prescription">${workout.description ? `<details class="calendar-preview-notes"><summary>Workout notes</summary><p>${text(workout.description)}</p></details>` : ''}${blocks.map((block,index) => {
+    const exercises = [...(block.workout_exercises || [])].sort((a,b) => a.exercise_order - b.exercise_order);
+    const rounds = Number(block.checklist_rounds || 1);
+    return `<details ${index === 0 ? 'open' : ''}><summary>${text(block.name)}<small>${block.completion_mode === 'checklist' ? `Checklist · ${rounds} ${rounds === 1 ? 'round' : 'rounds'} · ` : ''}${exercises.length} exercise${exercises.length === 1 ? '' : 's'}</small></summary><ul>${exercises.map(exercise => `<li><strong>${text(exercise.name)}</strong><span>${block.completion_mode === 'checklist' ? '' : `${Number(exercise.sets || 1)} × `}${text(exercise.reps || 'Complete')}${exercise.is_unilateral ? ' each side' : ''}${exercise.tempo ? ` · Tempo ${text(exercise.tempo)}` : ''}${exercise.rest_time ? ` · Rest ${text(exercise.rest_time)}` : ''}</span>${exercise.coach_note ? `<p>${text(exercise.coach_note)}</p>` : ''}</li>`).join('') || '<li>No exercises.</li>'}</ul></details>`;
+  }).join('') || '<p>No blocks in this workout yet.</p>'}</div>`;
+}
+
+function openCalendarWorkoutPreview(row, trigger) {
+  if (!row?.workout) return;
+  let dialog = document.getElementById('calendar-workout-preview');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'calendar-workout-preview';
+    dialog.className = 'calendar-workout-preview-dialog';
+    dialog.setAttribute('aria-labelledby', 'calendar-workout-preview-title');
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      document.body.classList.remove('has-calendar-workout-preview');
+      if (dialog.previewTrigger?.isConnected) dialog.previewTrigger.focus({ preventScroll: true });
+    });
+  }
+  dialog.previewTrigger = trigger;
+  const text = window.RipCityUI.text;
+  dialog.innerHTML = `<div class="calendar-preview-heading"><div><p class="eyebrow">WORKOUT PREVIEW</p><h3 id="calendar-workout-preview-title">${text(row.workout.title)}</h3><p>${text(formatDisplayDate(row.assignment.assigned_date))}${row.workout.estimated_minutes ? ` · ${text(row.workout.estimated_minutes)} min` : ''}</p></div><button class="outline-btn" type="button" data-close-calendar-preview aria-label="Close workout preview" autofocus>Close ×</button></div>${renderCalendarWorkoutPrescription(row.workout)}`;
+  dialog.querySelector('[data-close-calendar-preview]').addEventListener('click', () => dialog.close());
+  if (!dialog.open) dialog.showModal();
+  document.body.classList.add('has-calendar-workout-preview');
 }

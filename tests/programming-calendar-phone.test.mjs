@@ -16,3 +16,17 @@ vm.runInContext("programmingSelectedDate='2026-12-22'",context);context.renderPr
 const dates=context.getProgrammingMonthDates();assert.equal(context.chooseProgrammingCalendarDate(dates,'2026-11-20','2026-12-19'),'2026-12-19');assert.equal(context.chooseProgrammingCalendarDate(dates,'2026-11-20','2027-01-19'),'2026-12-01');
 nodes.get('programming-scope-id').value='';context.renderProgrammingCalendar();assert.equal(agenda.innerHTML,'','changing to empty roster clears stale day workouts');
 console.log('Phone planner: compact dates, selected-day workouts/actions, empty states and month transitions passed.');
+const classes=new Set();let focused=0;
+context.window.RipCityUI.text=value=>String(value??'').replaceAll('<','&lt;').replaceAll('>','&gt;');
+context.document.body={append(dialog){nodes.set(dialog.id,dialog);},classList:{add:value=>classes.add(value),remove:value=>classes.delete(value)}};
+context.document.createElement=()=>({open:false,events:{},closeButton:{addEventListener(_type,handler){this.click=handler;}},setAttribute(){},querySelector(){return this.closeButton;},addEventListener(type,handler){this.events[type]=handler;},showModal(){this.open=true;},close(){this.open=false;this.events.close();},getBoundingClientRect:()=>({left:100,right:500,top:100,bottom:600})});
+const trigger={isConnected:true,focus:options=>{assert.equal(options.preventScroll,true);focused++;}};
+const row={assignment:{assigned_date:'2026-12-21'},workout:{title:'Strength <A>',workout_blocks:[{name:'Preparation',completion_mode:'checklist',checklist_rounds:1,workout_exercises:[{name:'March',reps:'20 sec'}]},{name:'Strength',block_order:1,workout_exercises:[{name:'Squat',sets:3,reps:'5',tempo:'3-1-X',rest_time:'90 sec'}]}]}};
+vm.runInContext("selectedProgrammingAssignmentIds.add('a')",context);
+context.openCalendarWorkoutPreview(row,trigger);const popup=nodes.get('calendar-workout-preview');
+assert.equal(popup.open,true);assert.match(popup.innerHTML,/Strength &lt;A&gt;/);assert.match(popup.innerHTML,/Checklist · 1 round ·/);assert.doesNotMatch(popup.innerHTML,/1 rounds/);assert.match(popup.innerHTML,/3 × 5/);assert.match(popup.innerHTML,/Tempo 3-1-X/);assert.match(popup.innerHTML,/Rest 90 sec/);assert.equal((popup.innerHTML.match(/<details open>/g)||[]).length,1,'only the first block starts expanded');
+popup.events.click({target:popup,clientX:200,clientY:200});assert.equal(popup.open,true);
+popup.closeButton.click();assert.equal(popup.open,false);assert.equal(classes.size,0);assert.equal(focused,1);
+context.openCalendarWorkoutPreview(row,trigger);popup.events.click({target:popup,clientX:10,clientY:10});assert.equal(popup.open,false);
+assert.equal(vm.runInContext("selectedProgrammingAssignmentIds.has('a')",context),true,'preview never changes bulk selection');
+console.log('Compact coach preview: prescriptions, collapsed blocks, close/backdrop/focus and preserved calendar selection passed.');

@@ -196,3 +196,20 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
   .programming-mobile-day > header > h4 { margin: 0; font-size: 15px; }
   .programming-mobile-day > header > button { width: auto; min-height: 44px; }
 }
+
+.calendar-workout-preview-dialog { width: min(480px, calc(100vw - 24px)); max-width: none; max-height: min(76dvh, 720px); margin: auto; padding: 16px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: 0 16px 64px #0008; }
+.calendar-workout-preview-dialog::backdrop { background: #0009; }
+.calendar-preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.calendar-preview-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.calendar-preview-heading h3 { margin: 3px 0 6px; font-size: 21px; }
+.calendar-preview-heading p { margin: 0; font-size: 12px; color: var(--muted); }
+.calendar-preview-heading > button { flex-shrink: 0; width: auto; min-height: 44px; padding: 6px 10px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription { margin-top: 12px; padding-top: 0; border: 0; }
+.calendar-workout-preview-dialog .calendar-workout-prescription details { margin: 8px 0; padding: 9px 11px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription summary { min-height: 32px; font-size: 14px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription summary small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.calendar-workout-preview-dialog .calendar-workout-prescription ul { margin: 8px 0 0; padding-left: 18px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li { margin: 9px 0; font-size: 13px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li > span { font-size: 12px; }
+.calendar-workout-preview-dialog .calendar-workout-prescription li p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+body.has-calendar-workout-preview { overflow: hidden; }

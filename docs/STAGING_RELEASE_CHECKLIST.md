@@ -1,3 +1,10 @@
+## Coach calendar workout preview popup — December 19, 2026
+
+- Replaced the full inline workout prescription with a small Preview button in calendar workout actions.
+- Preview opens a compact, scrollable dialog with title/date, notes disclosure, first block expanded and remaining blocks collapsed. Reps, sets, Each Side, tempo, rest and checklist rounds remain visible.
+- Check phone/desktop: open Preview after selecting a workout, expand blocks, close via button/Escape/outside tap, and confirm calendar position/bulk selections persist. Edit/unassign/delete permissions remain unchanged.
+- Automated popup tests cover content, singular rounds, close/backdrop, focus restoration and unchanged selection. No migration.
+
 ## Phone workout planner — December 19, 2026
 
 - Phone month grid fits the screen instead of keeping the 980px desktop width. Dates show workout counts; tap a date for full workout titles and selection/action controls below.
