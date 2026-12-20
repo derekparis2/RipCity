@@ -121,3 +121,36 @@ body.auth-body > main.app-shell > :is(.dashboard-grid,.approval-admin-tools):not
 @media (max-width: 700px) {
   .workout-session-body .session-block-nav-item { flex-basis: 120px; width: 120px; }
 }
+
+/* Logging keeps secondary actions together and prioritizes the result fields. */
+.workout-session-body .set-log-secondary-actions { position: relative; border-top: 1px solid var(--border); padding-top: 8px; }
+.workout-session-body .set-log-secondary-actions > .session-history-button { position: absolute; top: 8px; right: 0; width: auto; min-height: 44px; padding: 6px 12px; font-size: 13px; }
+.workout-session-body .set-log-secondary-actions > .set-log-optional { border: 0; padding-top: 0; }
+.workout-session-body .set-log-secondary-actions > .set-log-optional > summary { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 88px 10px 0; }
+.workout-session-body .session-exercise-description { min-width: 0; margin-top: 4px; color: var(--muted); font-size: 13px; }
+.workout-session-body .session-exercise-description > summary { display: flex; align-items: flex-start; gap: 8px; min-height: 32px; cursor: pointer; list-style: none; }
+.workout-session-body .session-exercise-description > summary::-webkit-details-marker { display: none; }
+.workout-session-body .session-description-copy { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.workout-session-body .session-description-more, .workout-session-body .session-description-less { flex-shrink: 0; text-decoration: underline; }
+.workout-session-body .session-description-less { display: none; }
+.workout-session-body .session-exercise-description[open] .session-description-copy { white-space: normal; overflow: visible; }
+.workout-session-body .session-exercise-description[open] .session-description-more { display: none; }
+.workout-session-body .session-exercise-description[open] .session-description-less { display: inline; }
+.workout-session-body.session-logging-mode .session-step-topbar { min-height: 0; padding: 7px 10px; gap: 10px; }
+.workout-session-body.session-logging-mode .session-step-topbar h3 { margin: 2px 0 0; }
+.workout-session-body.session-logging-mode .session-block-nav { padding: 7px 10px; min-height: 66px; }
+.workout-session-body.session-logging-mode .session-block-nav strong { margin: 2px 0; padding-right: 28px; font-size: 15px; }
+.workout-session-body.session-logging-mode .session-block-nav small { font-size: 10px; }
+.workout-session-body.session-logging-mode .set-log-title strong { font-size: 17px; }
+@media(max-width:700px) {
+  body.auth-body.workout-session-body.session-logging-mode > main.app-shell > .h2k-header { padding: 4px 2px; margin-bottom: 6px; min-height: 0; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand { gap: 8px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand img { width: 30px; height: 30px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand h1 { font-size: 18px; }
+  .workout-session-body.session-logging-mode .h2k-header .auth-brand p { font-size: 11px; }
+  .workout-session-body.session-logging-mode .session-step-topbar { padding: 5px 7px; }
+  .workout-session-body.session-logging-mode .session-block-nav { min-height: 60px; padding: 6px 8px; }
+  .workout-session-body.session-logging-mode .session-block-nav strong { font-size: 13px; }
+  .workout-session-body.session-logging-mode .session-exercise-description { font-size: 12px; }
+  .workout-session-body.session-logging-mode .session-exercise-description > summary { min-height: 40px; }
+}

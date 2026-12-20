@@ -54,7 +54,10 @@ function getWorkoutProgressUnit(workout = workoutAssignment?.workout) {
   return window.RipCityWorkoutData.getWorkoutBlocks(workout).some(block => block.completion_mode === 'checklist') ? 'steps' : 'sets';
 }
 
+let lastWorkoutBlockPreviewKey = null;
+
 function renderWorkoutSession() {
+  if (workoutSessionView !== "logging") lastWorkoutBlockPreviewKey = null;
   const preview = document.getElementById('session-block-preview');
   if (preview?.open) preview.close();
   const history = document.getElementById('session-exercise-history');
@@ -229,6 +232,17 @@ function renderWorkoutSession() {
   }
   restoreWorkoutSetDrafts();
   updateSetStats();
+  previewWorkoutBlockOnEntry(activeBlock, blockSteps);
+}
+
+function previewWorkoutBlockOnEntry(block, steps) {
+  const key = `${workoutAssignment.id}:${block.id}`;
+  if (key === lastWorkoutBlockPreviewKey) return;
+  lastWorkoutBlockPreviewKey = key;
+  // Reviewing completed work does not interrupt the member with a start prompt.
+  if (steps.length && steps.every(isStepComplete)) return;
+  const trigger = document.querySelector('[data-session-heading]');
+  openWorkoutBlockPreview(block, trigger, { starting: true });
 }
 
 function getWorkoutSessionBlocks(workout) {
@@ -405,7 +419,7 @@ function goToSessionStep(stepIndex) {
   currentSessionStepIndex = Math.min(Math.max(stepIndex, 0), steps.length - 1);
   updateWorkoutSessionHistory(isEnteringLogging ? "push" : "replace");
   renderWorkoutSession();
-  document.querySelector("[data-session-heading]")?.focus({ preventScroll: true });
+  if (!document.getElementById("session-block-preview")?.open) document.querySelector("[data-session-heading]")?.focus({ preventScroll: true });
   scrollWorkoutSessionViewIntoPlace();
 }
 
@@ -452,7 +466,7 @@ function renderWorkoutStep(step, index, exerciseIndex, exerciseCount, blockIndex
         <div class="session-current-summary">
           <p class="eyebrow">EXERCISE ${exerciseIndex + 1} OF ${exerciseCount} · SET ${step.setNumber} OF ${totalExerciseSets}</p>
           <h4 tabindex="-1" data-session-heading>${window.RipCityUI.text(step.exercise.name)}</h4>
-          ${step.exercise.description ? `<p>${window.RipCityUI.text(step.exercise.description)}</p>` : ""}
+          ${step.exercise.description ? `<details class="session-exercise-description"><summary><span class="session-description-copy">${window.RipCityUI.text(step.exercise.description)}</span><span class="session-description-more">More</span><span class="session-description-less">Less</span></summary></details>` : ""}
         </div>
         <div class="session-current-target">
           <span>Coach Target</span>
@@ -549,7 +563,6 @@ function renderExerciseSetLogger(exercise, setNumber, stepIndex = null, options 
       ` : ""}
 
       ${getWorkoutDemoUrl(exercise.video_url) ? `<a class="outline-link session-demo-link" href="${window.RipCityUI.attr(getWorkoutDemoUrl(exercise.video_url))}" target="_blank" rel="noopener noreferrer">Watch exercise demo ↗</a>` : ""}
-      <div class="session-exercise-tools"><button class="outline-btn small-inline-btn" type="button" data-exercise-history="${window.RipCityUI.attr(exercise.id)}" aria-haspopup="dialog" aria-label="Previous results for ${window.RipCityUI.attr(exercise.name)}">History</button></div>
       <div class="set-log-list">
         ${renderSetLogger(exercise, setNumber, stepIndex)}
       </div>
@@ -581,8 +594,7 @@ function renderSetLogger(exercise, setNumber, stepIndex = null) {
     >
       <div class="set-log-title">
         <div>
-          <span>Set ${setNumber}</span>
-          <strong>Your Result</strong>
+          <strong>Set ${setNumber} results</strong>
         </div>
         <em>${completed ? "Saved" : existing ? "Partial result saved" : "Not saved"}</em>
       </div>
@@ -602,6 +614,8 @@ function renderSetLogger(exercise, setNumber, stepIndex = null) {
         ` : ""}
       </div>
 
+      <div class="set-log-secondary-actions">
+      <button class="outline-btn small-inline-btn session-history-button" type="button" data-exercise-history="${window.RipCityUI.attr(exercise.id)}" aria-haspopup="dialog" aria-label="Previous results for ${window.RipCityUI.attr(exercise.name)}">History</button>
       <details class="set-log-optional" ${hasOptionalFeedback ? "open" : ""}>
         <summary>Add difficulty or a note <span>Optional</span></summary>
         <div class="set-log-fields">
@@ -630,6 +644,7 @@ function renderSetLogger(exercise, setNumber, stepIndex = null) {
           ` : ""}
         </div>
       </details>
+      </div>
 
       <div class="set-log-actions">
         ${hasStepperActions && !isFirstStep ? `
@@ -680,7 +695,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
     return `
       <div class="set-input-grid">
         <label>
-          Actual Weight
+          Weight (lb)
           <input
             type="number"
             class="set-weight-input" min="0" step="any" inputmode="decimal"
@@ -691,7 +706,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
         </label>
 
         <label>
-          Actual Reps${exercise.is_unilateral ? " (Each Side)" : ""}
+          Reps${exercise.is_unilateral ? " (Each Side)" : ""}
           <input
             type="number"
             class="set-reps-input" min="0" step="1" inputmode="numeric"
@@ -721,7 +736,7 @@ function renderInputsForExerciseType(exercise, existing, setNumber) {
         </label>
 
         <label>
-          Actual Reps${exercise.is_unilateral ? " (Each Side)" : ""}
+          Reps${exercise.is_unilateral ? " (Each Side)" : ""}
           <input
             type="number"
             class="set-reps-input" min="0" step="1" inputmode="numeric"
@@ -805,7 +820,7 @@ function getBlockExerciseTargetText(block, exercise) {
     : getExerciseTargetText(exercise);
 }
 
-function openWorkoutBlockPreview(block, trigger) {
+function openWorkoutBlockPreview(block, trigger, { starting = false } = {}) {
   let dialog = document.getElementById('session-block-preview');
   if (!dialog) {
     dialog = document.createElement('dialog');
@@ -824,7 +839,7 @@ function openWorkoutBlockPreview(block, trigger) {
     });
   }
   dialog.previewTrigger = trigger;
-  dialog.innerHTML = `<section class="session-block-preview-content"><div class="session-block-preview-heading"><div><p class="eyebrow">BLOCK OVERVIEW</p><h3 id="session-block-preview-title">${window.RipCityUI.text(block.name)}</h3></div><button class="outline-btn" type="button" data-close-block-preview aria-label="Close block preview" autofocus>Close ×</button></div>${renderBlockExerciseList(block)}</section>`;
+  dialog.innerHTML = `<section class="session-block-preview-content"><div class="session-block-preview-heading"><div><p class="eyebrow">${starting ? 'UP NEXT' : 'BLOCK OVERVIEW'}</p><h3 id="session-block-preview-title">${window.RipCityUI.text(block.name)}</h3></div><button class="outline-btn" type="button" data-close-block-preview aria-label="${starting ? 'Start block' : 'Close block preview'}" autofocus>${starting ? 'Start block' : 'Close ×'}</button></div>${block.completion_mode === 'checklist' ? `<p>${Number(block.checklist_rounds || 1)} ${Number(block.checklist_rounds || 1) === 1 ? 'round' : 'rounds'} · Repeat the full list.</p>` : ''}${renderBlockExerciseList(block)}</section>`;
   dialog.querySelector('[data-close-block-preview]').addEventListener('click', () => dialog.close());
   if (!dialog.open) dialog.showModal();
   document.body.classList.add('has-session-block-preview');

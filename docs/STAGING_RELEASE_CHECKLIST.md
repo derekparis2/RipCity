@@ -1,3 +1,17 @@
+## Compact member logging — December 19, 2026
+
+- History now sits beside Add difficulty or a note as a separate button (opening history must not toggle the optional fields).
+- Result heading is Set N results; labels are Weight (lb) and Reps. Each Side, saved/partial status and highlighted defaults remain.
+- Smaller branding/header/block cards bring the exercise and inputs higher on phone; large inputs and fixed Previous/Next remain.
+- Tap the exercise description's More/Less disclosure to expand/collapse it without changing entered results.
+- Manual checks: phone 320–430px and desktop, long block/exercise names, optional fields closed/open, History popup, description disclosure and Next with keyboard visible.
+
+## Automatic block previews — December 19, 2026
+
+- Entering an unfinished block opens its prescription popup automatically with a Start block button. Same-block set changes/saves do not reopen it; transitioning to another unfinished block does. Completed-block review does not show a start prompt.
+- Test Start/Continue Workout, checklist-to-strength transitions, block-card navigation and browser Back/Forward. Confirm Close/Escape/outside tap leaves the current set and drafts untouched; eye buttons still work for manual preview.
+- Checklist preview includes the whole-list round count. No new migration.
+
 ## Exercise-history popup — December 19, 2026
 
 - Implemented the agreed member exercise-history popup; removed the redundant Workout History tab from Training Calendar. Existing calendar past dates and Saved Program History remain available.

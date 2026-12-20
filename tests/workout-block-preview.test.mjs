@@ -27,3 +27,19 @@ assert.match(tab,/<\/button>\s*<button class="session-block-tab-preview"/,'previ
 assert.match(tab,/aria-haspopup="dialog"/);
 assert.match(tab,/Preview Strength &lt;A&gt;/);
 console.log('Block cards expose separate, accessible navigation and preview actions.');
+// Automatic previews happen on unfinished block entry, never between sets.
+context.document.querySelector=()=>trigger;
+vm.runInContext("workoutAssignment={id:'assignment'};existingSetLogs=[];",context);
+const first={...block,id:'first'},second={...block,id:'second',completion_mode:'checklist',checklist_rounds:2};
+const firstSteps=[{exercise:{id:'squat'},setNumber:1},{exercise:{id:'squat'},setNumber:2}];
+context.previewWorkoutBlockOnEntry(first,firstSteps);
+assert.equal(dialog.open,true);assert.match(dialog.innerHTML,/UP NEXT/);assert.match(dialog.innerHTML,/Start block/);
+dialog.close();context.previewWorkoutBlockOnEntry(first,firstSteps);
+assert.equal(dialog.open,false,'moving to another set or saving within this block does not reopen it');
+context.previewWorkoutBlockOnEntry(second,[{exercise:{id:'second'},setNumber:1}]);
+assert.equal(dialog.open,true,'entering the next block opens its preview');assert.match(dialog.innerHTML,/2 rounds/);dialog.close();
+vm.runInContext("existingSetLogs=[{exercise_id:'squat',set_number:1,completed:true},{exercise_id:'squat',set_number:2,completed:true}]",context);
+context.previewWorkoutBlockOnEntry(first,firstSteps);assert.equal(dialog.open,false,'reviewing a completed block skips the start prompt');
+context.openWorkoutBlockPreview(first,trigger);assert.equal(dialog.open,true,'manual preview remains available for completed blocks');dialog.close();
+assert.equal(vm.runInContext('currentSessionStepIndex',context),4);assert.equal(vm.runInContext("workoutSetDrafts.get('squat:2').weight",context),225);
+console.log('Automatic block entry, same-block suppression, checklist rounds and completed-block review passed.');
