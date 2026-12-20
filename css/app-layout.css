@@ -242,7 +242,7 @@ body.has-calendar-workout-preview { overflow: hidden; }
 .programming-calendar-workout .programming-card-heading.has-selection { grid-template-columns: 22px minmax(0, 1fr); }
 .programming-card-heading .programming-calendar-select { position: static; z-index: auto; min-height: 36px; width: 22px; margin: 0; padding: 0; }
 .programming-card-heading .programming-calendar-select input { width: 17px; height: 17px; margin: 0; }
-.programming-calendar-workout .programming-card-title { display: block; width: 100%; min-width: 0; min-height: 36px; padding: 3px 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.programming-calendar-workout .programming-card-title { display: block; width: 100%; min-width: 0; min-height: 36px; padding: 3px 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: default; }
 .programming-calendar-workout .programming-card-title strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-size: 13px; line-height: 1.35; }
 .programming-calendar-workout .programming-card-source { display: block; padding: 0 8px 4px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
 .programming-calendar-workout.is-inherited { border-style: solid; }

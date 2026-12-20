@@ -356,7 +356,7 @@ function renderProgrammingCalendarWorkouts(rows) {
     return `<article class="programming-calendar-workout ${ownershipClass} ${selectedProgrammingAssignmentIds.has(row.assignment.id) ? 'is-selected' : ''}">
       <div class="programming-card-heading ${canSelect ? 'has-selection' : ''}">
         ${canSelect ? `<label class="programming-calendar-select" title="Select workout"><input type="checkbox" data-calendar-assignment="${attr(row.assignment.id)}" aria-label="Select ${attr(row.workout.title)}" ${selectedProgrammingAssignmentIds.has(row.assignment.id) ? 'checked' : ''}/></label>` : ''}
-        <button class="programming-card-title" type="button" data-calendar-workout="${attr(row.workout.id)}" data-calendar-workout-assignment="${attr(row.assignment.id)}" title="${attr(row.workout.title)}"><strong>${text(title)}</strong></button>
+        <div class="programming-card-title" title="${attr(row.workout.title)}"><strong>${text(title)}</strong></div>
       </div>
       ${!row.isDirect ? `<small class="programming-card-source">From ${text(row.sourceLabel)}</small>` : ''}
       <div class="programming-card-tools">

@@ -32,3 +32,7 @@ console.log('Card eye/edit actions, inherited selection layout, short display ti
 context.otherRow={workout:{id:'other',title:'Other coach workout',created_by:'another-coach'},assignment:{id:'c',target_type:'group',target_group_id:'g',assigned_date:'2026-12-22'},sourceLabel:'Group',isDirect:false};
 vm.runInContext("recentWorkoutRows.push({...otherRow.workout,workout_assignments:[otherRow.assignment]});selectedProgrammingAssignmentIds=new Set(['c']);",context);
 context.updateProgrammingSelectionActions();assert.equal(nodes.get('copy-programming-selected').disabled,false,'same-facility other-coach inherited workouts can be copied');assert.equal(nodes.get('unassign-programming-workout').classList.contains('hidden'),true,'copy permission does not grant removal');assert.doesNotMatch(context.renderProgrammingCalendarWorkouts([context.otherRow]),/data-calendar-edit=/,'copy permission does not grant edit');
+
+const eyeOnly=context.renderProgrammingCalendarWorkouts([context.otherRow]);
+assert.match(eyeOnly,/<div class="programming-card-title"/,'workout title is static text');
+assert.equal((eyeOnly.match(/data-calendar-workout=/g)||[]).length,1,'only the eye opens the preview');
