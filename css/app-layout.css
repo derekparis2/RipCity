@@ -224,21 +224,46 @@ body.has-calendar-workout-preview { overflow: hidden; }
 .programming-selection-toolbar .programming-selection-info h4 { margin: 0; font: 700 15px/1.35 Inter, sans-serif; text-transform: none; overflow-wrap: anywhere; }
 .programming-selection-toolbar .programming-selection-info p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .programming-selection-info p:empty, .programming-selection-reason:empty { display: none; }
-.programming-selection-toolbar .programming-workout-action-buttons { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.programming-selection-toolbar .programming-workout-action-buttons { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
 .programming-selection-toolbar .programming-workout-action-buttons > :is(button, details) { width: auto; margin: 0; flex: 0 0 auto; }
 .programming-selection-toolbar .programming-workout-action-buttons > button { min-height: 44px; padding: 8px 12px; font-size: 13px; }
 .programming-selection-toolbar .programming-icon-button { display: grid; place-items: center; box-sizing: border-box; width: 44px !important; height: 44px; min-height: 44px; padding: 0 !important; font-size: 23px; line-height: 1; }
 .programming-icon-button svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .programming-selection-toolbar .programming-selection-reason { grid-column: 1 / -1; margin: 0; max-width: none; font-size: 12px; line-height: 1.4; color: var(--muted); }
-.programming-selection-menu { position: relative; }
-.programming-selection-menu > summary { list-style: none; cursor: pointer; }
-.programming-selection-menu > summary::-webkit-details-marker { display: none; }
-.programming-selection-menu-items { position: absolute; z-index: 60; top: calc(100% + 5px); right: 0; display: grid; gap: 5px; width: 210px; max-width: calc(100vw - 36px); padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 28px #0006; }
-.programming-selection-menu-items > button { width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; font-size: 13px; }
 @media(max-width:700px) {
   .programming-calendar-summary { flex-direction: row; align-items: center; }
   .programming-workout-actions.programming-selection-toolbar { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .programming-selection-toolbar .programming-workout-action-buttons { justify-content: flex-end; }
 }
 
-.programming-selection-menu:not([open]) > .programming-selection-menu-items { display: none; }
+
+/* Each calendar card owns its preview/edit controls and a non-overlapping selection column. */
+.programming-calendar-workout .programming-card-heading { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 6px; padding: 7px 8px 2px; }
+.programming-calendar-workout .programming-card-heading.has-selection { grid-template-columns: 22px minmax(0, 1fr); }
+.programming-card-heading .programming-calendar-select { position: static; z-index: auto; min-height: 36px; width: 22px; margin: 0; padding: 0; }
+.programming-card-heading .programming-calendar-select input { width: 17px; height: 17px; margin: 0; }
+.programming-calendar-workout .programming-card-title { display: block; width: 100%; min-width: 0; min-height: 36px; padding: 3px 0; border: 0; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+.programming-calendar-workout .programming-card-title strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-size: 13px; line-height: 1.35; }
+.programming-calendar-workout .programming-card-source { display: block; padding: 0 8px 4px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.programming-calendar-workout.is-inherited { border-style: solid; }
+.programming-card-tools { display: flex; align-items: center; justify-content: flex-end; gap: 3px; padding: 0 5px 5px; }
+.programming-card-tools .programming-calendar-card-icon { display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.programming-calendar-card-icon svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.programming-card-tools .programming-calendar-card-icon:hover { color: var(--text); border-color: var(--border); background: var(--surface-2); }
+.programming-card-tools .programming-calendar-card-icon:focus-visible, .programming-card-title:focus-visible { outline: 2px solid var(--facility-primary, #8ec5ff); outline-offset: -2px; }
+@media(max-width:700px) {
+  .programming-mobile-workouts .programming-calendar-card-icon { width: 44px; height: 44px; min-height: 44px; }
+  .programming-mobile-workouts .programming-card-title { min-height: 44px; }
+  .programming-mobile-workouts .programming-card-title strong { font-size: 14px; }
+  .programming-mobile-workouts .programming-calendar-select { min-height: 44px; }
+}
+
+.calendar-unassign-dialog { width: min(400px, calc(100vw - 28px)); padding: 20px; }
+.calendar-unassign-dialog h3 { margin: 0 0 10px; font: 700 19px/1.3 Inter, sans-serif; }
+.calendar-unassign-dialog > p { margin: 0 0 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.calendar-unassign-dialog details { margin: 0 0 18px; font-size: 12px; }
+.calendar-unassign-dialog summary { min-height: 32px; cursor: pointer; color: var(--muted); }
+.calendar-unassign-dialog li { margin: 8px 0; overflow-wrap: anywhere; }
+.calendar-unassign-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.calendar-unassign-buttons > button { width: auto; min-height: 44px; padding: 8px 16px; font-size: 14px; }
+body.has-calendar-unassign-confirmation { overflow: hidden; }

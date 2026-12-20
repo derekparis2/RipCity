@@ -1,3 +1,10 @@
+## Calendar card controls and short unassign dialog — December 19, 2026
+
+- Current design supersedes the earlier More-menu toolbar: eye preview and permitted pencil edit are on each workout card; bulk Copy, Create Program, Unassign, eligible Delete and Clear are directly visible. Copy Month remains beside the month. The toolbar shows the selection count once.
+- Member and group cards share an independent checkbox column, two-line display title and card controls below. Inherited cards show From [group/facility] rather than a dashed border. Repeated week/day prefixes are stripped only from calendar display titles; saved titles stay unchanged.
+- Started-member unassignment now uses a compact Cancel/Unassign dialog. Saved-history/completion implications are stated once; affected names/dates are inside View affected workouts. Cancel/Escape/outside tap must leave all assignments intact. Explicit Unassign alone sends the force request; permissions remain enforced.
+- Recheck step 10 card eye/pencil/selection on computer and phone, then steps 12–14 unassignment. Automated tests: 72 files pass; real preview review remains pending. No migration.
+
 ## Compact selection toolbar and AI block formats — December 19, 2026
 
 - The month heading retains Copy Month. Checkbox selection opens one contextual toolbar: one workout title (or N workouts selected), eye preview, pencil edit, Copy, More and Clear. Multiple selection hides eye/edit; edit/delete still require server permission. More contains Create Program, Unassign and eligible single-workout Delete. Inherited member selections can unassign but cannot copy/create a program. Clicking a workout title opens its popup directly without changing selections.
@@ -77,7 +84,7 @@ checks come last. Keep test data separate from real members' workout history.
 
 - Builder, Assign Again and program launch: select/deselect two groups; stable colored dots match the legend and occupied-date workout labels. Try overlapping groups, a direct member assignment and a facility-wide assignment. Switch to individual recipient.
 - Open Workout Calendar on phone: compact month fits without horizontal scrolling. Tap occupied/empty dates; full titles/actions appear below. Test month arrows, Today, adjacent-month dates, changing group/member and preserving selections across dates.
-- Click a calendar workout title, or select exactly one checkbox and press the eye icon: compact popup opens (not a full inline workout). Verify title/date, notes disclosure, correct sets/reps, Each Side, tempo, rest and checklist rounds. First block opens; others expand on tap.
+- Click a calendar workout title or its eye icon (the permitted pencil is also on that card): compact popup opens (not a full inline workout). Verify title/date, notes disclosure, correct sets/reps, Each Side, tempo, rest and checklist rounds. First block opens; others expand on tap.
 - Close popup with Close, Escape or outside tap; calendar position/date and bulk selections stay intact. Repeat preview on computer. Edit/unassign/delete permissions remain correct.
 - Copy an ordinary directly assigned week or selected workouts to a new test date. Copied prescriptions and checklist mode/rounds persist; existing started/program-linked group protections remain. Member-inherited selections must not be copied accidentally.
 
@@ -97,7 +104,7 @@ checks come last. Keep test data separate from real members' workout history.
 
 ## 13. Blocker details and force-unassign
 
-- Start two sessions as the member. Select them with an unstarted session; attempt bulk removal. Message identifies each blocked title/date/reason and says nothing was removed.
+- Start two sessions as the member. Select them with an unstarted session; attempt bulk removal. The compact confirmation offers View affected workouts for blocked names/dates; before confirmation nothing has been removed.
 - Cancel force: no selected session disappears. Retry/confirm force: selected sessions leave this member's schedule, and saved results remain read-only in Saved Program History under Training Calendar.
 - Missing/unavailable or unauthorized selections must block the whole request; force cannot override permissions. Ordinary coach cannot remove another coach's workout; facility admin can manage it.
 

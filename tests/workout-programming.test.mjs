@@ -48,7 +48,7 @@ assert.match(page, /id="create-program-from-selection"/, "selected calendar work
 assert.match(page, /id="programming-workout-actions"/, "calendar workouts expose edit and removal actions");
 assert.doesNotMatch(calendar, /row\.workout\.focus \|\| "Workout"/, "calendar workout cards only render the workout title");
 assert.doesNotMatch(calendar, /row\.sourceLabel\}\$\{row\.isDirect/, "calendar workout cards do not render assignment metadata");
-assert.match(calendar, /aria-label="Select \$\{window\.RipCityUI\.attr\(row\.workout\.title\)\} to copy"/, "calendar selection remains accessible without visible helper text");
+assert.match(calendar, /aria-label="Select \$\{attr\(row\.workout\.title\)\}"/, "calendar selection remains accessible without visible helper text");
 assert.doesNotMatch(calendar, /<span class="sr-only">Select/, "calendar cards do not leak checkbox helper text into the visible title");
 assert.match(page, /id="unassign-programming-selected"/, "calendar supports bulk unassignment");
 assert.match(page, /id="program-coach-filter"/, "admins have a program creator filter");
@@ -65,7 +65,7 @@ assert.match(programmingPage, /renderProgrammingScopeOptions\(preferences\.scope
 assert.match(calendar, /data-copy-calendar-week/, "each populated week can be copied directly from the month");
 assert.match(calendar, /row\.isDirect/, "inherited assignments are visible but excluded from direct copying");
 assert.match(calendar, /row\.workout\.created_by === workoutCoachAccess\?\.profile\?\.id/, "ordinary coaches can select only workouts they created");
-assert.match(calendar, /canManage\s*\?\s*"is-direct"\s*:\s*"is-read-only"/, "another coach's direct assignments use a visible read-only state");
+assert.match(calendar, /canManage\s*\?\s*'is-direct'\s*:\s*'is-read-only'/, "another coach's direct assignments use a visible read-only state");
 assert.match(calendar, /unassignSelected\.classList\.toggle\("hidden", selectedCount <= 1\)/, "bulk unassignment stays hidden for zero or one selected workout");
 assert.match(calendar, /const canUnassign = canManage && \(isProgrammingMemberScope\(\) \|\| \(Boolean\(state\?\.can_unassign\)/, "another coach's workout never exposes the single unassign action");
 assert.match(calendar, /db\.rpc\("copy_workout_programming_assignments"/, "calendar copying uses a transactional database function");

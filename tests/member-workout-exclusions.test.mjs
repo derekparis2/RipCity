@@ -34,12 +34,13 @@ assert.equal(data.isAssignmentVisibleToMember(assignment,{facilityId:'f',memberP
 context.window.confirm=()=>true;
 let calls=[];
 context.db={rpc:async(name,args)=>{calls.push(args);return {error:{hint:'force_unassign_started',message:'Upper Body — Dec 18, 2026: this member has saved activity.'}};}};
-context.window.confirm=message=>!message.includes('Force unassign');
+context.confirmStartedWorkoutUnassignment=async()=>false;
 scope.type='member';scope.id='m1';
 await context.unassignProgrammingMemberRows([{assignment:{id:'a'}}]);
 assert.equal(calls.length,1);
 assert.equal(calls[0].p_force_started,false);
 context.window.confirm=()=>true;
+context.confirmStartedWorkoutUnassignment=async()=>true;
 context.db.rpc=async(name,args)=>{calls.push(args);return {error:args.p_force_started?new Error('forced request reached'): {hint:'force_unassign_started',message:'Upper Body: saved activity'}};};
 await assert.rejects(context.unassignProgrammingMemberRows([{assignment:{id:'a'}}]),/forced request reached/);
 assert.equal(calls.at(-1).p_force_started,true,'force only sent after second confirmation');
