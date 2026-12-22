@@ -331,18 +331,18 @@ async function saveWorkout(event) {
 
     const cleanupErrors = [];
 
-    // Removing the parent workout cascades to any blocks, exercises, and
-    // assignments that were inserted before a later step failed.
+    // Only clean up an unused draft. A lost assignment/replacement response
+    // must never cascade-delete a workout that actually saved successfully.
     if (workoutId) {
-      const { error: workoutCleanupError } = await db
-        .from("workouts")
-        .delete()
-        .eq("id", workoutId);
+      const { error: workoutCleanupError } = await db.rpc("delete_workout_draft", {
+        p_workout_id: workoutId
+      });
 
       if (workoutCleanupError) cleanupErrors.push(workoutCleanupError);
     }
 
-    const templateCleanupError = await removeCreatedExerciseTemplates(createdTemplateIds);
+    // If the workout could not be safely removed, its library links must stay.
+    const templateCleanupError = cleanupErrors.length ? null : await removeCreatedExerciseTemplates(createdTemplateIds);
     if (templateCleanupError) cleanupErrors.push(templateCleanupError);
 
     if (cleanupErrors.length) {

@@ -468,7 +468,7 @@ async function deleteWorkout(workoutId) {
       `Workout: ${workout.title}`,
       assignmentCount ? `Assignments: ${assignmentCount}` : "Assignments: none",
       "",
-      "This removes the workout, exercises, assignments, and any saved member logs.",
+      "Only unused drafts can be deleted. Assigned or program workouts and saved member results are protected.",
       "This cannot be undone."
     ].join("\n")
   );
@@ -478,11 +478,9 @@ async function deleteWorkout(workoutId) {
   showWorkoutMessage("Deleting workout...");
 
   try {
-    const { error } = await db
-      .from("workouts")
-      .delete()
-      .eq("id", workoutId)
-      .eq("facility_id", workoutCoachAccess.membership.facility_id);
+    const { error } = await db.rpc("delete_workout_draft", {
+      p_workout_id: workoutId
+    });
 
     if (error) throw error;
 
@@ -509,7 +507,7 @@ async function saveWorkoutDetails(event, workoutId) {
   showWorkoutMessage("Saving workout details...");
 
   try {
-    const { error } = await db
+    const { data, error } = await db
       .from("workouts")
       .update({
         title,
@@ -518,9 +516,11 @@ async function saveWorkoutDetails(event, workoutId) {
         estimated_minutes: minutes ? Number(minutes) : null
       })
       .eq("id", workoutId)
-      .eq("facility_id", workoutCoachAccess.membership.facility_id);
+      .eq("facility_id", workoutCoachAccess.membership.facility_id)
+      .select("id");
 
     if (error) throw error;
+    if (!data?.length) throw new Error("Only unused drafts can be edited here. Use the calendar pencil to change an unstarted occurrence.");
 
     showWorkoutMessage("Workout details saved.");
     await loadRecentWorkouts();

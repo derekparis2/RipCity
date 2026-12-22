@@ -1,3 +1,56 @@
+## Database protection fixes — December 21, 2026 (local only)
+
+Branch: `codex/database-workout-protections`, from `v3-development` at `edda71e`.
+Nothing is committed, pushed, deployed, or applied to a remote database yet.
+
+New migration: `supabase/migrations/20261221120000_enforce_workout_history_and_habit_scores.sql`.
+Deploy the matching frontend with this migration: old clients' direct assignment
+removal/workout deletion will be refused after the migration. Plan a coordinated
+release when production deployments resume; test against fake-data staging first.
+
+Changes:
+
+- Direct assignment update/delete and workout/prescription deletion are revoked.
+  Existing guarded calendar/program RPCs remain available. Single and bulk
+  removal lock assignments before checking activity, preventing a logging race.
+- Library deletion and failed-save cleanup use a guarded unused-draft RPC.
+  Assigned/program workouts cannot be deleted there, even by admins. Use the
+  calendar to remove safe unstarted occurrences; saved results remain protected.
+- Direct draft prescription/metadata writes require owner/admin authorization
+  and an unused draft. A zero-row metadata update displays an error instead of
+  falsely reporting success. Ambiguous save cleanup preserves assigned workouts
+  and their newly created library links.
+- Both old and new result identities are checked on update. Calendar-removed
+  and member-excluded history rejects insert/update/delete while remaining
+  readable. Active assignments retain ordinary logging/editing behavior.
+- Habit points are derived from completion and the facility habit catalog.
+  Existing inconsistent totals are repaired; logs are not deleted. Review any
+  deliberate historical point adjustments before applying the backfill.
+
+Staging checks before a later release:
+
+1. Create/save an unused draft, edit its details, then delete it.
+2. Create/assign a tracked workout; save a member set. Confirm creator/admin
+   cannot delete its assignment, workout, block, or exercise through direct API
+   requests. Confirm guarded calendar removal also refuses started work.
+3. Remove an unstarted assignment normally; repeat with bulk selection and
+   calendar Delete. Mix a started workout into a bulk removal and verify none
+   are removed. Confirm creator/admin versus other-coach permissions.
+4. Edit an unstarted program occurrence, save its reusable program, and confirm
+   the occurrence override survives. Confirm started/checklist work stays protected.
+5. Force-unassign a started member occurrence; verify history remains visible
+   and cannot be edited, moved, or deleted through a stale page/direct API.
+   Repeat with a removed program launch. Another group member must stay unaffected.
+6. Submit forged positive/negative habit points; confirm catalog-derived totals,
+   zero when unchecked, and cross-facility denial. Verify dashboard/leaderboards.
+7. Simulate a lost assignment response: cleanup must refuse deleting the assigned
+   workout and its library entries. Full atomic manual saving remains a separate
+   reliability fix; an interrupted tab can still leave an unused partial draft.
+
+Remaining review work is intentionally separate: metrics pagination, atomic
+manual saves, AI worker token expiry, offline logout, hidden-field validation,
+mobile menu scrolling/contrast, stable AI notice focus, and CI automation.
+
 ## Group occurrence edits and broad copying — December 19, 2026
 
 - New migration: `supabase/migrations/20261219210000_calendar_occurrence_overrides.sql`. Keep separate from migrations already applied. It depends on the earlier checklist/member-unassignment schema.

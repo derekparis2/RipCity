@@ -248,10 +248,10 @@ async function removeWorkoutAssignment(assignmentId) {
   showWorkoutMessage("Removing assignment...");
 
   try {
-    const { error } = await db
-      .from("workout_assignments")
-      .delete()
-      .eq("id", assignmentId);
+    const { error } = await db.rpc("remove_workout_programming_assignment", {
+      check_assignment_id: assignmentId,
+      check_delete_workout: false
+    });
 
     if (error) throw error;
 

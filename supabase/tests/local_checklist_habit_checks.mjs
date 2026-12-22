@@ -221,4 +221,5 @@ assert.equal(copied.copied_count,1,'another same-facility coach can copy a start
 await deny(`select copy_workout_programming_assignments(array['${a2}']::uuid[],'2026-12-14','[{"target_type":"group","target_id":"${group2}","destination_start":"${copyDate}"}]'::jsonb)`);
 assert.equal((await db.query(`select count(*)::integer as n from workout_activity_logs where workout_assignment_id in (select id from workout_assignments where target_group_id='${group2}' and assigned_date='${copyDate}')`)).rows[0].n,0,'copies contain no member results');
 console.log('Calendar program overrides: group-only editing, template/other-group preservation, refresh survival, owner/admin permissions and started/checklist protection passed.');
+await import('./local_workout_protection_checks.mjs').then(module => module.checkWorkoutProtections({ db, root, baseline, definitions, uuid, as, deny }));
 await db.close();

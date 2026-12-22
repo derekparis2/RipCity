@@ -1,5 +1,22 @@
 # Database Tests
 
+## Workout history protections — December 21, 2026
+
+Run the in-memory PostgreSQL fixture (no staging/production connection):
+
+```bash
+PGLITE_MODULE=/path/to/pglite/dist/index.js node supabase/tests/local_checklist_habit_checks.mjs
+```
+
+It also invokes `local_workout_protection_checks.mjs` against the real baseline
+table definitions, current ownership helpers, RLS policies/grants, and the new
+`20261221120000_enforce_workout_history_and_habit_scores.sql` migration. Checks
+cover creator/admin direct-mutation denial, retained historical results,
+active versus removed/excluded result writes and deletes, foreign-facility
+denial, safe draft assembly/deletion, guarded single/bulk removal, group
+occurrence editing/program saves, and server-derived/backfilled habit points.
+This is a focused fixture, not a replay of every production migration.
+
 This directory is reserved for repeatable schema and RLS tests. Initial manual
 verification remains in `sql/diagnostics/verify_staging_baseline.sql`.
 
